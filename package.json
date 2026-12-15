@@ -62,7 +62,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
     "embedded-postgres": "18.4.0-beta.17",
-    "emulates": "1.2.1",
+    "emulates": "1.4.2",
     "fast-check": "4.10.2",
     "typescript": "7.0.2",
     "vite-plus": "1.2.0"
