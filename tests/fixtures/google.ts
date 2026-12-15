@@ -2,7 +2,7 @@ import { createServer } from "emulates/oauth/server";
 import type { Account } from "emulates/oauth";
 import type { createApplication } from "../../src/server/app";
 
-// Test-only Google wire profile. Public PKCE clients use the application's real callback.
+// The emulates Google OAuth profile uses the application's real callback for public PKCE clients.
 export async function startGoogle(origin: string, additionalOrigins: string[] = []) {
   const clientId = "moviefinder-google-test";
   const server = await createServer({
