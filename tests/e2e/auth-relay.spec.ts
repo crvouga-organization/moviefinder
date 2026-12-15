@@ -90,7 +90,7 @@ test("preserves the return destination and reports sign-in failures", async ({ p
   expect(errorURL.searchParams.get("returnTo")).toBe("/explore?topic=movie");
 });
 
-test("handles cancelled Google consent through Mockingbird without a password fallback", async ({
+test("handles cancelled Google consent through emulates without a password fallback", async ({
   page,
 }) => {
   await page.goto("/auth");

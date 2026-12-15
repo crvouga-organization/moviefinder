@@ -236,7 +236,7 @@ Support:
 - Avatars.
 - Public profiles.
 
-Google is the sole authentication method, through the shared Google-to-OIDC relay. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with Mockingbird’s Google OAuth emulator.
+Google is the sole authentication method, through the shared Google-to-OIDC relay. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with the Google OAuth profile from `emulates/oauth`.
 
 Do not invent or hardcode provider credentials.
 
