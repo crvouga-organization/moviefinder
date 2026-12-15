@@ -1,5 +1,5 @@
-import { createServer } from "@crvouga/mockingbird-service-oauth/server";
-import type { Account } from "@crvouga/mockingbird-service-oauth";
+import { createServer } from "emulates/oauth/server";
+import type { Account } from "emulates/oauth";
 import type { createApplication } from "../../src/server/app";
 
 // Test-only Google wire profile. Public PKCE clients use the application's real callback.
