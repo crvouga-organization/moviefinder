@@ -365,7 +365,7 @@ light rectangular button asset, preserving its current colored logo, typography,
 aspect ratio; focus and error/retry states remain visible on mobile and desktop.
 
 Authentication setup for application integration, database lifecycle, browser, observability and
-synthetic performance runs now uses pinned Mockingbird OAuth with its Google profile. Tests drive
+synthetic performance runs now uses the Google profile from `emulates/oauth`. Tests drive
 public S256 PKCE, the real callback and signed-token validation; browser flows complete the
 emulator's account creation and consent UI. No password fallback or test authentication bypass
 was added. Production/development still use the shared relay; the emulator is a development-only
