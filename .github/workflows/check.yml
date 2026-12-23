@@ -12,7 +12,7 @@ permissions:
   contents: read
 concurrency:
   group: check-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # Let main finish publishing before another run can update the image tags.
+  # Let main finish its production migration before another run starts one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fast:
@@ -59,8 +59,10 @@ jobs:
           name: browser-failure-evidence
           path: test-results/
           retention-days: 7
-  # Apply committed Atlas migrations to the production moviefinder schema before the new image
-  # is published, so a deployed version never runs against an older schema.
+  # Apply committed Atlas migrations to the production moviefinder schema once all checks pass.
+  # Deployment is the separate Deploy workflow (deploy.yml): it runs on the same push and does not
+  # wait for this job, so a new image can start before its migration is applied. Keep migrations
+  # additive so the running version keeps working against the newer schema.
   migrate:
     needs: [fast, integration, browser-and-container]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -68,22 +70,3 @@ jobs:
       contents: read
       id-token: write
     uses: ./.github/workflows/migrate.yml
-  publish:
-    needs: [fast, integration, browser-and-container, migrate]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      pull-requests: read
-    uses: crvouga-organization/personal/.github/workflows/publish.yml@main
-    secrets:
-      DEPLOY_DISPATCH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
-      CALLER_GITHUB_TOKEN: ${{ github.token }}
-    with:
-      service_id: moviefinder
-      dockerfile: ./Dockerfile
-      context: .
-      image_owner: crvouga
-      image_prefix: chrisvouga
-      infra_github_repo: crvouga-organization/personal

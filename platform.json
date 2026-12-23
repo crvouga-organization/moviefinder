@@ -1,0 +1,32 @@
+{
+  "services": {
+    "moviefinder": {
+      "build": {
+        "dockerfile": "./Dockerfile",
+        "context": "."
+      },
+      "hostname": "moviefinder.chrisvouga.dev",
+      "aliases": [
+        {
+          "hostname": "www.moviefinder.app",
+          "zone": "moviefinder.app",
+          "proxied": true
+        }
+      ],
+      "port": 8080,
+      "health_path": "/health",
+      "env": {
+        "PORT": "8080",
+        "NODE_ENV": "production",
+        "MOVIEFINDER_ORIGIN": "https://moviefinder.chrisvouga.dev",
+        "MOVIEFINDER_ADDITIONAL_ORIGINS": "https://www.moviefinder.app",
+        "MOVIEFINDER_OIDC_ISSUER": "https://auth.chrisvouga.dev/realms/projects",
+        "MOVIEFINDER_OIDC_CLIENT_ID": "app-0067b6ae-9579-4afb-8f3c-3be747f4f26f",
+        "MOVIEFINDER_DATABASE_ALLOCATION": "moviefinder",
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": "30"
+      },
+      "secrets": ["TMDB_API_READ_ACCESS_TOKEN", "MOVIEFINDER_AUTH_SECRET"],
+      "platform": ["DATABASE_URL"]
+    }
+  }
+}

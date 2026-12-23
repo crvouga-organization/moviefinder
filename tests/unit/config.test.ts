@@ -105,22 +105,22 @@ it("uses the project-owned auth secret while preserving existing local configura
 });
 
 import { verifyAllocation } from "../../scripts/verify-allocation";
-it("requires the merged platform ownership record before production migrations", () => {
+import manifest from "../../platform.json";
+it("requires the committed platform.json allocation before production migrations", () => {
   const entry = {
-    id: "moviefinder",
-    github_repo: "crvouga-organization/moviefinder",
-    database_schema: "moviefinder",
-    manage_database_schema: true,
+    env: { MOVIEFINDER_DATABASE_ALLOCATION: "moviefinder" },
+    platform: ["DATABASE_URL"] as string[] | Record<string, string>,
   };
-  const inventory = (service: typeof entry) => ({ locals: { inventory: { services: [service] } } });
-  expect(() => verifyAllocation(inventory(entry))).not.toThrow();
-  expect(() => verifyAllocation({})).toThrow("has not approved");
+  const declare = (service: typeof entry) => ({ services: { moviefinder: service } });
+  expect(() => verifyAllocation(manifest)).not.toThrow();
+  expect(() => verifyAllocation(declare(entry))).not.toThrow();
   expect(() =>
-    verifyAllocation(
-      inventory({ ...entry, github_repo: "crvouga-organization/moviefinder.app-rust" }),
-    ),
+    verifyAllocation(declare({ ...entry, platform: { DATABASE_URL: "DATABASE_URL" } })),
+  ).not.toThrow();
+  expect(() => verifyAllocation({})).toThrow("has not approved");
+  expect(() => verifyAllocation({ services: { other: entry } })).toThrow("has not approved");
+  expect(() =>
+    verifyAllocation(declare({ ...entry, env: { MOVIEFINDER_DATABASE_ALLOCATION: "public" } })),
   ).toThrow("has not approved");
-  expect(() => verifyAllocation(inventory({ ...entry, database_schema: "public" }))).toThrow(
-    "has not approved",
-  );
+  expect(() => verifyAllocation(declare({ ...entry, platform: [] }))).toThrow("has not approved");
 });

@@ -1,33 +1,23 @@
-// Approval is the merged platform inventory, not possession of DATABASE_URL.
+// Approval is the moviefinder allocation declared in this repository's reviewed platform.json on
+// the default branch, not possession of DATABASE_URL.
 export function verifyAllocation(document: unknown) {
-  const inventory = document as {
-    locals?: {
-      inventory?: {
-        services?: Array<{
-          id?: string;
-          github_repo?: string;
-          database_schema?: string;
-          manage_database_schema?: boolean;
-        }>;
-      };
-    };
+  const manifest = document as {
+    services?: Record<
+      string,
+      { env?: Record<string, string>; platform?: string[] | Record<string, string> }
+    >;
   };
-  const service = inventory.locals?.inventory?.services?.find((s) => s.id === "moviefinder");
-  if (
-    service?.github_repo !== "crvouga-organization/moviefinder" ||
-    service.database_schema !== "moviefinder" ||
-    !service.manage_database_schema
-  )
+  const service = manifest.services?.moviefinder;
+  const platform = service?.platform;
+  const receivesDatabase = Array.isArray(platform)
+    ? platform.includes("DATABASE_URL")
+    : platform?.DATABASE_URL === "DATABASE_URL";
+  if (service?.env?.MOVIEFINDER_DATABASE_ALLOCATION !== "moviefinder" || !receivesDatabase)
     throw new Error(
-      "Production migration blocked: crvouga-organization/personal main has not approved this repository’s moviefinder allocation.",
+      "Production migration blocked: platform.json has not approved this repository’s moviefinder allocation.",
     );
 }
 if (import.meta.main) {
-  const response = await fetch(
-    "https://raw.githubusercontent.com/crvouga-organization/personal/main/packages/infra/tofu/modules/inventory/inventory.tf.json",
-    { signal: AbortSignal.timeout(15000) },
-  );
-  if (!response.ok) throw new Error("Could not verify the approved platform allocation.");
-  verifyAllocation(await response.json());
-  process.stdout.write("Verified the merged MovieFinder schema allocation.\n");
+  verifyAllocation(await Bun.file(new URL("../platform.json", import.meta.url)).json());
+  process.stdout.write("Verified the declared MovieFinder schema allocation.\n");
 }

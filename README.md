@@ -7,7 +7,7 @@ A feed-first social app for movies and TV, in the style of Instagram and TikTok.
 Requires Bun 1.4.2, a supported Node runtime (22.22.3 used here), Atlas, and the shared platform's installed `vault` wrapper for catalog/auth secrets. PostgreSQL runs locally through [`embedded-postgres`](https://github.com/leinelissen/embedded-postgres); no PostgreSQL installation, Docker, or shared schema allocation is required to run the app.
 
 1. `bun install --frozen-lockfile`.
-2. Authenticate using the documented `vault login` workflow. This checkout's `.vault.yaml` selects `personal/dev`.
+2. Authenticate using the documented `vault login` workflow. This checkout's `.vault.yaml` selects the repository's own `apps/crvouga-organization/moviefinder/dev` document, which the Vault CLI merges over the shared `secret/platform/dev` values.
 3. Run `bun run dev`, or choose **Run → MovieFinder** in super.engineering.
 4. Open the `http://localhost:<port>` URL printed at startup. Browse signed out, or use **Sign in with Google** from Profile or any interaction prompt. A new MovieFinder account is created automatically on first sign-in.
 
@@ -28,7 +28,7 @@ When registration settings are saved in ignored `.local/auth-relay.json`, ordina
 `t3.json` declares two project actions backed by [`scripts/t3/project.sh`](scripts/t3/project.sh); `mise.toml`/`mise.lock` pin Bun, Node and Atlas, and Bun installs JavaScript dependencies.
 
 - **Setup** runs when T3 creates a worktree: installs the pinned tools with mise, runs `bun install --frozen-lockfile` only when `package.json`/`bun.lock` changed, and initializes and migrates this checkout's embedded PostgreSQL so the first run starts warm.
-- **Run app** repeats the (no-op when warm) setup and starts `scripts/dev.ts`. Each checkout uses its own `.local/` database and free ports, so worktrees run side by side. Secrets come from `vault run` when the platform wrapper is installed, otherwise from the same `personal/dev` Vault config through `~/personal`'s `infra-vault run` (override with `PERSONAL_WORKSPACE`). Without either, it starts with a private per-checkout auth secret and no TMDB refresh.
+- **Run app** repeats the (no-op when warm) setup and starts `scripts/dev.ts`. Each checkout uses its own `.local/` database and free ports, so worktrees run side by side. Secrets come from `vault run` when the platform wrapper is installed, otherwise from the same `.vault.yaml` config through `~/personal`'s `infra-vault run` (override with `PERSONAL_WORKSPACE`). Without either, it starts with a private per-checkout auth secret and no TMDB refresh.
 - **Phone access:** Run app prefers web port 5317 and, when Tailscale is running, publishes it to the tailnet only with `tailscale serve --https=5317` (never the LAN or internet). Any device on the tailnet then opens `https://<machine>.<tailnet>.ts.net:5317`; the URL is printed at startup and registered as an additional exact origin. Google sign-in stays on `localhost`, the only registered callback, so browse on the phone signed out. Set `MOVIEFINDER_TAILNET=0` to keep the app local, and run `tailscale serve --https=5317 off` to remove the proxy.
 
 ## super.engineering hooks
@@ -84,7 +84,7 @@ See [architecture](docs/architecture.md), [entity store](docs/entity-store.md), 
 
 ## Deployment status
 
-The shared inventory records the `moviefinder` service for `crvouga/moviefinder`, its `moviefinder` schema allocation, and `https://moviefinder.chrisvouga.dev`. A production deployment already exists; its health response alone does not verify Google-only sign-in. The inventory checked on 2026-10-25 does not yet include the public OIDC settings required by the new production startup guard. An approved production relay registration and platform configuration are rollout prerequisites. See [infrastructure](docs/infrastructure.md) and [Google sign-in setup](docs/auth-relay.md).
+This repository hosts itself on the shared platform. [`platform.json`](platform.json) declares the `moviefinder` Railway service at `https://moviefinder.chrisvouga.dev` (alias `https://www.moviefinder.app`), its plain configuration, its secrets from `secret/apps/crvouga-organization/moviefinder/prd` and `DATABASE_URL` from `secret/platform/prd`, and its `moviefinder` schema allocation. Every push to `main` runs `.github/workflows/deploy.yml`, which builds the image and applies this repository's own OpenTofu state; `gh workflow run deploy.yml` redeploys. Change secrets with an operator Vault login, e.g. `vault kv patch -mount=secret apps/crvouga-organization/moviefinder/prd NAME=-`. A health response alone does not verify Google-only sign-in. See [infrastructure](docs/infrastructure.md) and [Google sign-in setup](docs/auth-relay.md).
 
 Local development is ready independently of these production allocation requirements. Build the container with `docker build -t moviefinder:verification .`. Runtime secrets are supplied as environment variables, never build arguments. `/health` and all read APIs are public; `/health` is independent of PostgreSQL. `/api/ready`, `/api/metrics` and `/api/command` require a session. See the infrastructure document before attempting rollout.
 
