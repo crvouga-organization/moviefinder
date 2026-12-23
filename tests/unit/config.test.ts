@@ -105,8 +105,8 @@ it("uses the project-owned auth secret while preserving existing local configura
 });
 
 import { verifyAllocation } from "../../scripts/verify-allocation";
-import manifest from "../../platform.json";
-it("requires the committed platform.json allocation before production migrations", () => {
+import manifest from "../../hosting.json";
+it("requires the committed hosting.json allocation before production migrations", () => {
   const entry = {
     env: { MOVIEFINDER_DATABASE_ALLOCATION: "moviefinder" },
     platform: ["DATABASE_URL"] as string[] | Record<string, string>,

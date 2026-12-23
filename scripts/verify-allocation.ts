@@ -1,4 +1,4 @@
-// Approval is the moviefinder allocation declared in this repository's reviewed platform.json on
+// Approval is the moviefinder allocation declared in this repository's reviewed hosting.json on
 // the default branch, not possession of DATABASE_URL.
 export function verifyAllocation(document: unknown) {
   const manifest = document as {
@@ -14,10 +14,10 @@ export function verifyAllocation(document: unknown) {
     : platform?.DATABASE_URL === "DATABASE_URL";
   if (service?.env?.MOVIEFINDER_DATABASE_ALLOCATION !== "moviefinder" || !receivesDatabase)
     throw new Error(
-      "Production migration blocked: platform.json has not approved this repository’s moviefinder allocation.",
+      "Production migration blocked: hosting.json has not approved this repository’s moviefinder allocation.",
     );
 }
 if (import.meta.main) {
-  verifyAllocation(await Bun.file(new URL("../platform.json", import.meta.url)).json());
+  verifyAllocation(await Bun.file(new URL("../hosting.json", import.meta.url)).json());
   process.stdout.write("Verified the declared MovieFinder schema allocation.\n");
 }

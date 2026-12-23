@@ -40,7 +40,7 @@ Follow its requirements for:
 - Service health checks.
 - Deployment conventions.
 
-The platform's application contract (`packages/infra/app/README.md` in `crvouga-organization/personal`) takes precedence if the published integration guide is outdated. MovieFinder hosts itself under that contract: its own `platform.json` declares its services and its own `.github/workflows/deploy.yml` deploys them.
+The platform's application contract (`packages/infra/app/README.md` in `crvouga-organization/personal`) takes precedence if the published integration guide is outdated. MovieFinder hosts itself under that contract: its own `hosting.json` declares its services and its own `.github/workflows/deploy.yml` deploys them.
 
 ## 1.1 Project-owned resource isolation
 
@@ -60,7 +60,7 @@ Required resources:
 
 The shared infrastructure remains owned by `crvouga-organization/personal`.
 
-Declare the app's services, configuration and secret names in this repository's `platform.json`, as the platform's application contract specifies.
+Declare the app's services, configuration and secret names in this repository's `hosting.json`, as the platform's application contract specifies.
 
 The infrastructure guide currently specifies:
 
@@ -68,7 +68,7 @@ The infrastructure guide currently specifies:
 - KV v2 paths: the repository's own `secret/apps/crvouga-organization/moviefinder/dev` and `.../prd`, with shared platform values (including `DATABASE_URL`) in `secret/platform/dev` and `secret/platform/prd`
 - Application database contract: `DATABASE_URL`
 - TMDB credential: `TMDB_API_READ_ACCESS_TOKEN`
-- Hosting: the shared Railway project, through `platform.json` and the platform's reusable deployment workflow.
+- Hosting: the shared Railway project, through `hosting.json` and the platform's reusable deployment workflow.
 - Container publishing: GHCR images built by that workflow.
 
 Use these existing contracts unless the current authoritative documentation specifies otherwise.
@@ -108,9 +108,9 @@ Local development must load development secrets through the supported `vault run
 
 GitHub Actions must use GitHub OIDC to access Vault, not a persistent repository-level Vault token.
 
-Hosted applications must receive runtime secrets through the names declared in `platform.json`, injected by the deployment's OpenTofu.
+Hosted applications must receive runtime secrets through the names declared in `hosting.json`, injected by the deployment's OpenTofu.
 
-If Better Auth requires additional secrets, store them in the repository's own Vault documents and declare their names in `platform.json`.
+If Better Auth requires additional secrets, store them in the repository's own Vault documents and declare their names in `hosting.json`.
 
 Existing secrets must be reused wherever appropriate.
 
@@ -958,7 +958,7 @@ https://www.chrisvouga.dev/llms.txt
 
 ### PostgreSQL
 
-Verify the MovieFinder-specific allocation declared in `platform.json` on the default branch.
+Verify the MovieFinder-specific allocation declared in `hosting.json` on the default branch.
 
 Use `DATABASE_URL` without rewriting its internal connection parameters.
 
@@ -990,11 +990,11 @@ Do not create a parallel image-publishing process.
 
 ### Railway
 
-Deploy through `platform.json` and `.github/workflows/deploy.yml`, which apply this repository's own OpenTofu state on the shared platform.
+Deploy through `hosting.json` and `.github/workflows/deploy.yml`, which apply this repository's own OpenTofu state on the shared platform.
 
 Do not manually configure Railway infrastructure outside the authoritative system.
 
-Change MovieFinder's existing `moviefinder` service in `platform.json` rather than creating a duplicate.
+Change MovieFinder's existing `moviefinder` service in `hosting.json` rather than creating a duplicate.
 
 If a change to the shared platform itself is required in `crvouga-organization/personal`, prepare a complete change request containing the platform capability needed, migration procedure, health checks, and operational requirements.
 
