@@ -6,6 +6,8 @@ permissions:
   id-token: write
 jobs:
   catalog:
+    # The production token is readable only by app-release, which accepts the default branch only.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -20,11 +22,11 @@ jobs:
           url: https://vault.chrisvouga.dev
           method: jwt
           path: jwt
-          role: github-actions
+          role: app-release
           jwtGithubAudience: https://vault.chrisvouga.dev
           exportEnv: false
           secrets: |
-            secret/data/personal/prd TMDB_API_READ_ACCESS_TOKEN | TMDB_API_READ_ACCESS_TOKEN
+            secret/data/apps/crvouga-organization/moviefinder/prd TMDB_API_READ_ACCESS_TOKEN | TMDB_API_READ_ACCESS_TOKEN
       - run: bun scripts/smoke.ts
         env:
           TMDB_API_READ_ACCESS_TOKEN: ${{ steps.vault.outputs.TMDB_API_READ_ACCESS_TOKEN }}

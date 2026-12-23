@@ -24,7 +24,7 @@ Before changing application code, read the following documentation in full:
 
 https://www.chrisvouga.dev/llms.txt
 
-This is the authoritative consumer integration guide for the shared infrastructure managed by `crvouga/personal`.
+This is the authoritative consumer integration guide for the shared infrastructure managed by `crvouga-organization/personal`.
 
 Re-fetch it when performing infrastructure operations rather than relying on a previously saved copy.
 
@@ -40,7 +40,7 @@ Follow its requirements for:
 - Service health checks.
 - Deployment conventions.
 
-The OpenTofu inventory in `crvouga/personal` takes precedence if the published integration guide is outdated.
+The platform's application contract (`packages/infra/app/README.md` in `crvouga-organization/personal`) takes precedence if the published integration guide is outdated. MovieFinder hosts itself under that contract: its own `hosting.json` declares its services and its own `.github/workflows/deploy.yml` deploys them.
 
 ## 1.1 Project-owned resource isolation
 
@@ -58,18 +58,18 @@ Required resources:
 
 **Do not interpret project ownership as permission to create a separate Vault installation, PostgreSQL server, or Railway project outside the shared platform.**
 
-The shared infrastructure remains owned by `crvouga/personal`.
+The shared infrastructure remains owned by `crvouga-organization/personal`.
 
-Obtain the app's allocations and configure its integration through that infrastructure's documented OpenTofu workflow.
+Declare the app's services, configuration and secret names in this repository's `hosting.json`, as the platform's application contract specifies.
 
 The infrastructure guide currently specifies:
 
 - Vault: `https://vault.chrisvouga.dev`
-- KV v2 paths: `secret/personal/dev` and `secret/personal/prd`
+- KV v2 paths: the repository's own `secret/apps/crvouga-organization/moviefinder/dev` and `.../prd`, with shared platform values (including `DATABASE_URL`) in `secret/platform/dev` and `secret/platform/prd`
 - Application database contract: `DATABASE_URL`
 - TMDB credential: `TMDB_API_READ_ACCESS_TOKEN`
-- Hosting: managed Railway fleet.
-- Container publishing: prebuilt GHCR images.
+- Hosting: the shared Railway project, through `hosting.json` and the platform's reusable deployment workflow.
+- Container publishing: GHCR images built by that workflow.
 
 Use these existing contracts unless the current authoritative documentation specifies otherwise.
 
@@ -81,7 +81,7 @@ Verify the actual MovieFinder database allocation before performing DDL or write
 
 Inspect the target repository and determine whether the application already exists.
 
-The shared infrastructure inventory may contain existing MovieFinder services.
+Other repositories may already host existing MovieFinder services.
 
 Do not overwrite, repurpose, or delete existing deployments without verifying their ownership and intended role.
 
@@ -108,9 +108,9 @@ Local development must load development secrets through the supported `vault run
 
 GitHub Actions must use GitHub OIDC to access Vault, not a persistent repository-level Vault token.
 
-Hosted applications must receive runtime secrets through the fleet's OpenTofu inventory.
+Hosted applications must receive runtime secrets through the names declared in `hosting.json`, injected by the deployment's OpenTofu.
 
-If Better Auth requires additional secrets, register the required variable names through the documented infrastructure process.
+If Better Auth requires additional secrets, store them in the repository's own Vault documents and declare their names in `hosting.json`.
 
 Existing secrets must be reused wherever appropriate.
 
@@ -958,7 +958,7 @@ https://www.chrisvouga.dev/llms.txt
 
 ### PostgreSQL
 
-Verify the MovieFinder-specific allocation in the OpenTofu inventory.
+Verify the MovieFinder-specific allocation declared in `hosting.json` on the default branch.
 
 Use `DATABASE_URL` without rewriting its internal connection parameters.
 
@@ -984,21 +984,19 @@ The image must build without secret build arguments.
 
 ### GHCR
 
-Publish through the reusable workflow documented in the infrastructure guide.
+Build and publish images only through the platform's reusable deployment workflow called by `.github/workflows/deploy.yml`.
 
 Do not create a parallel image-publishing process.
 
 ### Railway
 
-Deploy through the central `crvouga/personal` OpenTofu inventory.
+Deploy through `hosting.json` and `.github/workflows/deploy.yml`, which apply this repository's own OpenTofu state on the shared platform.
 
 Do not manually configure Railway infrastructure outside the authoritative system.
 
-Before opening a new hosting request, check whether MovieFinder already has an appropriate service entry.
+Change MovieFinder's existing `moviefinder` service in `hosting.json` rather than creating a duplicate.
 
-If one exists, follow the documented process for updating it rather than creating a duplicate.
-
-If an infrastructure change is required in `crvouga/personal`, prepare a complete change request containing resource allocations, required secret names, image contract, deployment settings, migration procedure, health checks, and operational requirements.
+If a change to the shared platform itself is required in `crvouga-organization/personal`, prepare a complete change request containing the platform capability needed, migration procedure, health checks, and operational requirements.
 
 Do not modify shared control-plane services from the application repository.
 

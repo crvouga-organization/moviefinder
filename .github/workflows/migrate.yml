@@ -38,11 +38,11 @@ jobs:
           url: https://vault.chrisvouga.dev
           method: jwt
           path: jwt
-          role: github-actions
+          role: app-release
           jwtGithubAudience: https://vault.chrisvouga.dev
           exportEnv: false
           secrets: |
-            secret/data/personal/prd DATABASE_URL | DATABASE_URL
+            secret/data/platform/prd DATABASE_URL | DATABASE_URL
       - name: Apply committed Atlas migrations to the allocated namespace
         env:
           DATABASE_URL: ${{ steps.vault.outputs.DATABASE_URL }}
