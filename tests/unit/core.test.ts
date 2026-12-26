@@ -259,6 +259,34 @@ describe("database failures", () => {
       "do-not-log-this",
     );
   });
+  it("sleeps on an empty queue, wakes for new work and respects durable deadlines", async () => {
+    vi.useFakeTimers();
+    const transaction = vi.fn().mockResolvedValue([]);
+    const limit = vi.fn().mockResolvedValue([]);
+    const worker = createSync(
+      {
+        transaction,
+        select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit }) }) }) }),
+      } as unknown as Database,
+      async () => ({}),
+    );
+    try {
+      worker.start();
+      await vi.advanceTimersByTimeAsync(600000);
+      expect(transaction).toHaveBeenCalledTimes(1);
+      limit.mockResolvedValueOnce([{ runAt: new Date(Date.now() + 10000) }]);
+      worker.kick();
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(transaction).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(transaction).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(600000);
+      expect(transaction).toHaveBeenCalledTimes(3);
+    } finally {
+      worker.stop();
+      vi.useRealTimers();
+    }
+  });
   it("backs off transient failures, recovers normal polling, and cancels pending work on stop", async () => {
     vi.useFakeTimers();
     const output = vi.spyOn(console, "log").mockImplementation(() => {}),

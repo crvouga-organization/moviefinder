@@ -366,22 +366,28 @@ export function createSync(db: Database, tmdb: Tmdb) {
           .returning();
       });
       if (connectionFailures) log("sync", "Database connection restored");
+      const recovered = connectionFailures > 0;
       connectionFailures = 0;
-      // Drain due work without an idle 800 ms gap; re-select after each job so a click can
-      // overtake queued speculation. Empty polls still back off and provider pacing is unchanged.
+      // Drain one at a time so foreground work can overtake speculation.
+      // Enqueues kick this worker. Only persisted deadlines (including leases
+      // abandoned by a previous process) need a timer while the queue is quiet.
       if (claimed.length) nextPoll = 0;
       else {
-        // A single earliest-wake timer cannot cover every delayed interest. Once that wake
-        // has fired, schedule the next actual deadline rather than sleeping past it.
-        // A deadline may pass after the claim query; keep overdue pending rows so
-        // that race schedules an immediate retry instead of the idle 800 ms poll.
+        const deadline =
+          sql<Date>`case when ${jobs.state} = 'running' then ${jobs.leaseUntil} else ${jobs.runAt} end`.mapWith(
+            jobs.runAt,
+          );
         const [next] = await db
-          .select({ runAt: jobs.runAt })
+          .select({ runAt: deadline })
           .from(jobs)
-          .where(eq(jobs.state, "pending"))
-          .orderBy(jobs.runAt)
+          .where(
+            sql`${jobs.state} = 'pending' or (${jobs.state} = 'running' and ${jobs.leaseUntil} is not null)`,
+          )
+          .orderBy(deadline)
           .limit(1);
-        if (next) nextPoll = Math.min(nextPoll, Math.max(1, next.runAt.getTime() - Date.now()));
+        // Confirm recovery once before going idle.
+        if (!next && !recovered) return;
+        if (next) nextPoll = Math.min(2147483647, Math.max(1, next.runAt.getTime() - Date.now()));
       }
       // A bounded, sequential upstream lane makes rate limiting predictable.
       for (const job of claimed) {
