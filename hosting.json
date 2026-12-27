@@ -22,8 +22,7 @@
         "MOVIEFINDER_SIGNED_OUT_ONLY": "true",
         "MOVIEFINDER_ORIGIN": "https://moviefinder.chrisvouga.dev",
         "MOVIEFINDER_ADDITIONAL_ORIGINS": "https://www.moviefinder.app",
-        "MOVIEFINDER_DATABASE_ALLOCATION": "moviefinder",
-        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": "30"
+        "MOVIEFINDER_DATABASE_ALLOCATION": "moviefinder"
       },
       "secrets": ["TMDB_API_READ_ACCESS_TOKEN", "MOVIEFINDER_AUTH_SECRET", "DATABASE_URL"],
       "observability": false

@@ -6,7 +6,7 @@ Build MovieFinder into a complete, production-ready, mobile-first social media a
 
 This is a **full implementation mandate**, not a prototype, proof of concept, scaffold, or architectural proposal.
 
-Implement every feature described in this specification, including the database, external data integration, authentication, social interactions, reactive client state, streaming infrastructure, automated tests, deployment, and operational configuration.
+Implement every feature described in this specification, including the database, external data integration, authentication, social interactions, reactive client state, streaming infrastructure, automated tests, hosting validation, and operational configuration. Keep the original site offline.
 
 Work autonomously. Do not stop to ask architectural or implementation questions. Make reasonable decisions consistent with this specification and document them. Continue until the application passes its checks and all acceptance criteria are satisfied.
 
@@ -20,11 +20,11 @@ Only stop for genuinely external blockers such as unavailable credentials, infra
 
 # 1. Infrastructure integration
 
-Read [the project infrastructure guide](docs/infrastructure.md) and [OIDC requirements](docs/oidc.md) before infrastructure work. Use this repository's hosting manifest, schema, OpenTofu roots and deployment workflow.
+Read [the project infrastructure guide](docs/infrastructure.md) and [OIDC requirements](docs/oidc.md) before infrastructure work. Keep the original MovieFinder offline. Use a provider-neutral `hosting.json` and the shared validation workflow from `crvouga-organization/personal`. That repository owns all provider configuration and deployment code.
 
 ## 1.1 Project-owned resource isolation
 
-Use dedicated Railway, PostgreSQL, DNS, state and secret access for MovieFinder. Production runs signed out until an independent identity provider has been verified. Keep development and production separate. Preserve the `moviefinder` schema and all application, catalog, authentication and Atlas revision data. Verify ownership and restore integrity before any production writes. Local development and tests use isolated embedded databases.
+Preserve the dedicated database, original domains, encrypted state and recovery material. The retained manifest specifies signed-out mode. Keep development and production separate. Preserve the `moviefinder` schema and all application, catalog, authentication and Atlas revision data. Verify ownership and restore integrity before any production writes. Local development and tests use isolated embedded databases.
 
 ## 1.2 Existing applications
 
@@ -51,7 +51,7 @@ Secrets must never be:
 - Stored in generated source files.
 - Included in CI artifacts.
 
-Local development can run without external secrets. Production workflows use the protected production environment on main. OpenTofu injects only the declared runtime secrets into Railway. Keep provider management and state credentials out of the application.
+Local development can run without external secrets. Production workflows use the protected production environment on main. Hosting validation receives no secrets. Keep provider management and state credentials out of the application.
 
 ---
 
@@ -100,7 +100,7 @@ Keep dependencies minimal. Do not introduce an additional major framework, datab
 
 # 3. Deployment architecture
 
-Deploy the entire application as one Bun server process.
+Package the entire application as one Bun server process.
 
 In production:
 
@@ -124,7 +124,7 @@ Use relative API URLs throughout the client.
 
 Production must expose one public HTTP port, provided through `PORT`.
 
-Use a multi-stage Dockerfile compatible with the documented GHCR publishing workflow.
+Use a multi-stage Dockerfile for local and CI verification.
 
 The container must be stateless, restartable, reproducible, and capable of graceful termination.
 
@@ -891,7 +891,7 @@ No external Redis, Kafka, or message broker is required for the initial architec
 
 # 20. Infrastructure and deployment implementation
 
-Follow [infrastructure](docs/infrastructure.md). Protect the deployed target during the transition. Validate the approved database, the schema allocation in `hosting.json`, committed Atlas revisions and signed-out access controls. Verify the independent OIDC registration and identity migration before enabling sign-in. Keep the original `DATABASE_URL` intact at runtime and scope Atlas to `moviefinder`.
+Follow [infrastructure](docs/infrastructure.md). Keep the original site offline and preserve all accounts and data. Validate the approved database, the schema allocation in `hosting.json`, committed Atlas revisions and signed-out access controls. Verify the independent OIDC registration and identity migration before enabling sign-in. Keep the original `DATABASE_URL` intact at runtime and scope Atlas to `moviefinder`.
 
 ### Docker
 
@@ -901,17 +901,9 @@ The production image must include only what is needed to run the application.
 
 The image must build without secret build arguments.
 
-### GHCR
+### Hosting
 
-Build and publish images only through this repository's reviewed deployment workflow. Preserve the existing service, two origins, host-only cookies and exact callbacks.
-
-### Railway and DNS
-
-Only OpenTofu owns the project, service and DNS records. Import existing resources before adoption and keep replacements and DNS changes out of release automation.
-
-### Object storage
-
-No application object storage is required. Keep encrypted OpenTofu state in a dedicated bucket.
+Validate the manifest on pull requests and manual dispatch using the shared workflow with `validate_only: true`, read-only contents access and no secrets. Do not publish images, deploy services or change DNS. Preserve the two origins, host-only cookies and exact callbacks. No application object storage is required.
 
 ---
 
@@ -1070,8 +1062,8 @@ Consider the application complete only when these scenarios pass.
 - Atlas migrations are validated.
 - Production credentials are project-specific.
 - The PostgreSQL allocation is project-isolated.
-- Hosting follows this repository's deployment workflow.
-- The live health endpoint passes.
+- Shared hosting validation cannot deploy the site.
+- The local container health check passes.
 
 ---
 
@@ -1107,9 +1099,9 @@ Implement likes, follows, comments, member posts, counters, realtime delivery, a
 
 Improve mobile interaction design, image performance, caching, accessibility, and empty states.
 
-**Phase 8 — Verification and deployment**
+**Phase 8 — Verification**
 
-Complete automated tests, migration validation, Docker verification, independent hosting verification, CI, and production smoke checks.
+Complete automated tests, migration validation, local container checks and shared hosting validation. Keep the original site offline.
 
 These phases are implementation stages, not excuses to stop before the whole specification is delivered.
 
@@ -1125,7 +1117,7 @@ Create and maintain:
 - `docs/entity-store.md` — data model, replication, cache coverage, and refresh semantics.
 - `docs/query-system.md` — `defineQuery`, normalization, pagination, and SSE behavior.
 - `docs/realtime.md` — event protocol, interaction concurrency, and reconnect behavior.
-- `docs/infrastructure.md` — authoritative integration and deployment procedures.
+- `docs/infrastructure.md` — hosting validation, data preservation and migration safeguards.
 - `docs/testing.md` — test strategy and required commands.
 
 Document the current implementation, not merely its intended architecture.

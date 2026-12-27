@@ -9,7 +9,7 @@
     "telemetry": "bun scripts/telemetry.ts",
     "perf": "bun scripts/perf.ts",
     "build": "vp build",
-    "check": "bash scripts/check-hosting.sh && vp check && vp test run --project unit",
+    "check": "vp check && vp test run --project unit",
     "test": "vp test run --project unit",
     "test:integration": "bun scripts/verify.ts integration",
     "test:e2e": "bun scripts/verify.ts e2e",

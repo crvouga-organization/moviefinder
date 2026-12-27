@@ -1,7 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import manifest from "../../hosting.json";
 import { readConfig } from "../../src/server/config";
-import { approvedRegistration, approvedRelease, approvedTarget } from "../../scripts/production";
+import {
+  approvedRegistration,
+  approvedTarget,
+  verifyRuntimeConfig,
+} from "../../scripts/production";
 import { verifyAllocation } from "../../scripts/verify-allocation";
 
 const service = manifest.services.moviefinder;
@@ -65,10 +69,10 @@ it("binds production to a manually approved main revision and verified database 
     expect(() => approvedTarget({ ...database, ...change })).toThrow();
 });
 
-it("releases without a provider and rejects stale registrations and missing secrets", () => {
-  expect(approvedRelease(production)).toBeUndefined();
+it("keeps the runtime signed out and rejects stale registrations and missing secrets", () => {
+  expect(verifyRuntimeConfig(production)).toBeUndefined();
   for (const name of service.secrets)
-    expect(() => approvedRelease({ ...production, [name]: "" })).toThrow();
+    expect(() => verifyRuntimeConfig({ ...production, [name]: "" })).toThrow();
   for (const change of [
     {
       MOVIEFINDER_OIDC_ISSUER: registration.issuer,
@@ -76,7 +80,7 @@ it("releases without a provider and rejects stale registrations and missing secr
     },
     { MOVIEFINDER_VERIFIED_OIDC: JSON.stringify(registration) },
   ])
-    expect(() => approvedRelease({ ...production, ...change })).toThrow();
+    expect(() => verifyRuntimeConfig({ ...production, ...change })).toThrow();
 });
 
 it("keeps exact callback and expiry checks for a future independent registration", () => {

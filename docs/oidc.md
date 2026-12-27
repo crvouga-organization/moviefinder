@@ -1,10 +1,10 @@
 # Google sign-in
 
-The production manifest sets `MOVIEFINDER_SIGNED_OUT_ONLY=true`. Both hosts allow public reads. Sign-in, callback handling and account interactions are unavailable. Session lookups return no user, even with a valid saved cookie. Existing users, account links, sessions and posts remain stored. This mode rejects configured identity providers. Never use the public service as proof that sign-in works.
+The original site must stay offline. The retained manifest sets `MOVIEFINDER_SIGNED_OUT_ONLY=true`. In this mode the application allows public reads on both configured origins. Sign-in, callback handling and account interactions are unavailable. Session lookups return no user, even with a valid saved cookie. Existing users, account links, sessions and posts remain stored. This mode rejects configured identity providers. Never use the public service as proof that sign-in works.
 
 ## Enabling sign-in
 
-Before enabling production sign-in in a separate reviewed change, complete the registration and account transfer below. Restore both OIDC inputs to the manifest, deployment and allocation validation, pass registration evidence to the deployment check, remove the signed-out setting, and require a positive sign-in probe on both hosts. Require fresh session credentials and invalidate old sessions before enabling authentication.
+Before enabling production sign-in in a separate reviewed change, complete the registration and account transfer below. Any future change must restore both OIDC inputs to the manifest, runtime and allocation validation, verify registration evidence, remove the signed-out setting, and require a positive sign-in probe on both hosts. Require fresh session credentials and invalidate old sessions before enabling authentication.
 
 When enabled, MovieFinder uses its own Google-backed OIDC issuer and a public authorization-code client with S256 PKCE. The operator supplies the exact `MOVIEFINDER_OIDC_ISSUER` and `MOVIEFINDER_OIDC_CLIENT_ID`. MovieFinder never receives Google credentials, a client secret or registration authority. Password registration, password sign-in and recovery stay disabled.
 
@@ -23,7 +23,7 @@ Read back the active client and verify live Google sign-in, session reload, sign
 
 ## Identity transfer
 
-Existing provider accounts are keyed by the exact pair `[issuer, subject]`. A new issuer changes that key even if the Google account is unchanged. Before releasing, obtain an operator-verified one-to-one mapping using stable provider identity, resolve collisions and reconcile the restored account records through a separately reviewed data migration. Preserve user IDs, posts, follows and account ownership. Revoke old sessions and pending transactions and handle encrypted provider tokens before rotating the session secret. Never infer equivalence from email or substitute an issuer string without verifying the subject. The release check rejects remaining accounts from a different issuer. It cannot prove subject ownership.
+Existing provider accounts are keyed by the exact pair `[issuer, subject]`. A new issuer changes that key even if the Google account is unchanged. Before releasing, obtain an operator-verified one-to-one mapping using stable provider identity, resolve collisions and reconcile the restored account records through a separately reviewed data migration. Preserve user IDs, posts, follows and account ownership. Revoke old sessions and pending transactions and handle encrypted provider tokens before rotating the session secret. Never infer equivalence from email or substitute an issuer string without verifying the subject. The account verification helper rejects remaining accounts from a different issuer. It cannot prove subject ownership.
 
 ## Local setup
 

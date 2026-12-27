@@ -69,7 +69,7 @@ try {
     await docker(["logs", "--tail", "30", container]);
     throw new Error("Container liveness did not become ready");
   }
-  // Railway terminates HTTPS before forwarding HTTP with the public Host.
+  // The reverse proxy terminates HTTPS before forwarding HTTP with the public Host.
   for (const host of ["moviefinder.container.test", "www.moviefinder.container.test"]) {
     const headers = { Host: host };
     const options = await fetch(`${origin}/api/auth-options`, { headers });

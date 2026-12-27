@@ -2,7 +2,7 @@
 
 Implement the requirements in [SPEC.md](SPEC.md). Read [README.md](README.md) and the relevant docs before changing domain behavior.
 
-Read [infrastructure](docs/infrastructure.md) and [OIDC setup](docs/oidc.md) before changing hosting. MovieFinder's deployment is staged. Keep the existing service, DNS and database intact until a separately approved transfer. Only OpenTofu manages infrastructure. Use encrypted state, import before applying, review saved plans, and serialize Railway writes. Production workflows are manual on main and require independent project credentials, approved targets and verification. Never reuse another application's resources or route ordinary development or tests to production.
+Read [infrastructure](docs/infrastructure.md) and [OIDC setup](docs/oidc.md) before changing hosting. The original MovieFinder must stay offline. Keep its accounts, stored data, recovery material, domain registrations and DNS intact. Keep `hosting.json` provider-neutral. The shared workflow in `crvouga-organization/personal` owns hosting and deployment code. Call it only for validation on pull requests and manual dispatch with read-only contents access and no secrets. Never add a deployment path. Production migrations require manual approval on main, dedicated credentials and a verified target. Never reuse another application's resources or route ordinary development or tests to production.
 
 Local development and default isolated database tests use `embedded-postgres`. `bun run dev` starts a loopback-only PostgreSQL cluster under ignored `.local/`, applies Atlas migrations, and stops the cluster with the dev servers while preserving data. Local commands ignore inherited DATABASE_URL. db:check/db:migrate/db:status/db:drift target embedded PostgreSQL. Never copy local credentials or data into source, images, or deployed environments. `bun run test:local-database` verifies persistence and shutdown in an isolated temporary directory.
 
@@ -10,7 +10,7 @@ Use `bun run check` for native TypeScript checking, Oxlint, Oxfmt, and fast dete
 
 When debugging local slowness or runtime behavior, read `bun run telemetry` (see docs/observability.md) and reproduce with `bun run perf` before guessing. Telemetry is development-only and must stay free of secrets and personal data.
 
-Atlas exclusively owns migrations. Update atlas/schema.sql and generate a migration with Atlas; keep Drizzle definitions aligned. No Drizzle Kit or Better Auth migration runner. Commit atlas.sum with migrations. Do not add schema creation to application migrations: OpenTofu owns the allocation.
+Atlas exclusively owns migrations. Update atlas/schema.sql and generate a migration with Atlas; keep Drizzle definitions aligned. No Drizzle Kit or Better Auth migration runner. Commit atlas.sum with migrations. Keep schema allocation outside application migrations.
 
 All TMDB HTTP requests belong in entity-store-sync. Preserve source JSON separately from normalized client projections. Never treat a locally matching subset as a complete provider result page. All server entities live in TanStack DB query collections. Use Hono RPC commands with optimistic transactions and stable operation IDs. Do not introduce parallel component caches of entities, spinning indicators, or private posts/profiles. All reads are public; interactions require a session.
 

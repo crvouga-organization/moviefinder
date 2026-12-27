@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import manifest from "../hosting.json";
 import { applicationOrigins, readConfig } from "../src/server/config";
-import { discoverOidc, relayCallbackPath, relayProviderId } from "../src/server/auth-relay";
+import { relayCallbackPath, relayProviderId } from "../src/server/auth-relay";
 import { createDatabase, type Database } from "../src/server/db";
 import { assertDatabaseReady } from "../src/server/db/readiness";
 import { schemaScopedUrl } from "../src/server/db/scope";
@@ -24,7 +24,7 @@ export function approvedTarget(env: Environment) {
   return verifyTarget(env.DATABASE_URL, env.MOVIEFINDER_VERIFIED_DATABASE);
 }
 
-export function approvedRelease(env: Environment) {
+export function verifyRuntimeConfig(env: Environment) {
   const service = manifest.services.moviefinder;
   if (!service.secrets.every((name) => env[name]?.trim()))
     throw new Error("Missing MovieFinder production secrets.");
@@ -113,19 +113,16 @@ export async function verifySchema(db: Database, target: ReturnType<typeof verif
   if (verified.rows.length !== 1) throw new Error("Production schema verification failed.");
 }
 
-async function production(mode: string | undefined) {
-  if (mode !== "migrate" && mode !== "deploy") throw new Error("Expected migrate or deploy.");
+async function migrate(mode: string | undefined) {
+  if (mode !== "migrate") throw new Error("Expected migrate.");
   const target = approvedTarget(process.env);
-  const issuer = mode === "deploy" ? approvedRelease(process.env) : undefined;
-  if (issuer) await discoverOidc(issuer);
   const connection = process.env.DATABASE_URL!;
   const { db, pool } = createDatabase(connection);
   try {
     await verifySchema(db, target);
-    if (mode === "migrate") await atlas("apply", connection);
+    await atlas("apply", connection);
     await atlas("status", connection);
     await assertDatabaseReady(db);
-    if (issuer) await verifyAccounts(db, issuer);
   } finally {
     await pool.end();
   }
@@ -133,12 +130,12 @@ async function production(mode: string | undefined) {
 
 if (import.meta.main) {
   try {
-    await production(process.argv[2]);
-    console.log("Production checks passed.");
+    await migrate(process.argv[2]);
+    console.log("Production database migration and checks passed.");
   } catch {
     // Provider, URL, driver and Atlas errors may contain production input.
     console.error(
-      "Production operation blocked. Verify revision, database restore, Atlas status and authentication settings. See docs/infrastructure.md.",
+      "Production migration blocked. Verify revision, database restore and Atlas status. See docs/infrastructure.md.",
     );
     process.exitCode = 1;
   }

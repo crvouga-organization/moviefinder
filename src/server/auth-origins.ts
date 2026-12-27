@@ -9,8 +9,8 @@ export function createAuthForOrigins(db: Database, config: Config) {
   }));
   const byHost = new Map(instances.map((instance) => [new URL(instance.origin).host, instance]));
   return (request: Request) => {
-    // The configured HTTPS origin remains authoritative behind Railway's TLS
-    // termination. Never derive callbacks from forwarded headers or Origin.
+    // The configured HTTPS origin remains authoritative behind a TLS-terminating
+    // proxy. Never derive callbacks from forwarded headers or Origin.
     // Single-origin local proxies and existing test requests retain their behavior.
     if (instances.length === 1) return instances[0]!;
     return byHost.get(new URL(request.url).host);
