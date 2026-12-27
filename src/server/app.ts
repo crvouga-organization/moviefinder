@@ -126,15 +126,21 @@ export function createApplication(db: Database, config: Config, upstream?: Tmdb)
   );
   root.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const instance = authForRequest(c.req.raw);
-    return instance
-      ? instance.auth.handler(c.req.raw)
-      : c.json({ error: "Untrusted request host" }, 403);
+    if (!instance) return c.json({ error: "Untrusted request host" }, 403);
+    if (config.MOVIEFINDER_SIGNED_OUT_ONLY) {
+      c.header("Cache-Control", "private, no-store");
+      if (c.req.method === "GET" && c.req.path === "/api/auth/get-session") return c.json(null);
+      return c.json({ error: "Sign-in unavailable" }, 404);
+    }
+    return instance.auth.handler(c.req.raw);
   });
   // Reading is public. A session, when present, personalizes reads and authorizes commands.
   root.use("/api/*", async (c, next) => {
     const instance = authForRequest(c.req.raw);
     if (!instance) return c.json({ error: "Untrusted request host" }, 403);
-    const session = await instance.auth.api.getSession({ headers: c.req.raw.headers });
+    const session = config.MOVIEFINDER_SIGNED_OUT_ONLY
+      ? null
+      : await instance.auth.api.getSession({ headers: c.req.raw.headers });
     c.set("auth", instance.auth);
     c.set("userId", session?.user.id ?? null);
     if (

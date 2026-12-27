@@ -1,6 +1,12 @@
 # Google sign-in
 
-MovieFinder uses its own Google-backed OIDC issuer and a public authorization-code client with S256 PKCE. The operator supplies the exact `MOVIEFINDER_OIDC_ISSUER` and `MOVIEFINDER_OIDC_CLIENT_ID`. MovieFinder never receives Google credentials, a client secret or registration authority. Password registration, password sign-in and recovery stay disabled.
+The production manifest sets `MOVIEFINDER_SIGNED_OUT_ONLY=true`. Both hosts allow public reads. Sign-in, callback handling and account interactions are unavailable. Session lookups return no user, even with a valid saved cookie. Existing users, account links, sessions and posts remain stored. This mode rejects configured identity providers. Never use the public service as proof that sign-in works.
+
+## Enabling sign-in
+
+Before enabling production sign-in in a separate reviewed change, complete the registration and account transfer below. Restore both OIDC inputs to the manifest, deployment and allocation validation, pass registration evidence to the deployment check, remove the signed-out setting, and require a positive sign-in probe on both hosts. Require fresh session credentials and invalidate old sessions before enabling authentication.
+
+When enabled, MovieFinder uses its own Google-backed OIDC issuer and a public authorization-code client with S256 PKCE. The operator supplies the exact `MOVIEFINDER_OIDC_ISSUER` and `MOVIEFINDER_OIDC_CLIENT_ID`. MovieFinder never receives Google credentials, a client secret or registration authority. Password registration, password sign-in and recovery stay disabled.
 
 ## Production registration
 

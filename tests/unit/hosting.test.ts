@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import manifest from "../../hosting.json";
-import { approvedRegistration, approvedTarget } from "../../scripts/production";
+import { readConfig } from "../../src/server/config";
+import { approvedRegistration, approvedRelease, approvedTarget } from "../../scripts/production";
 import { verifyAllocation } from "../../scripts/verify-allocation";
 
 const service = manifest.services.moviefinder;
@@ -25,9 +26,6 @@ const registration = {
 };
 const production = {
   ...database,
-  MOVIEFINDER_OIDC_ISSUER: registration.issuer,
-  MOVIEFINDER_OIDC_CLIENT_ID: registration.clientId,
-  MOVIEFINDER_VERIFIED_OIDC: JSON.stringify(registration),
   MOVIEFINDER_AUTH_SECRET: "test-only-session-secret-minimum-length",
   TMDB_API_READ_ACCESS_TOKEN: "test-only",
 };
@@ -37,6 +35,9 @@ it("requires the exact hosting allocation, both domains and explicit secrets", (
   for (const change of [
     { env: { ...service.env, MOVIEFINDER_DATABASE_ALLOCATION: "public" } },
     { env: { ...service.env, DATABASE_URL: "injected" } },
+    { env: { ...service.env, MOVIEFINDER_SIGNED_OUT_ONLY: undefined } },
+    { env: { ...service.env, MOVIEFINDER_OIDC_ISSUER: registration.issuer } },
+    { secrets: [...service.secrets, "MOVIEFINDER_OIDC_CLIENT_ID"] },
     { aliases: [] },
     { platform: ["DATABASE_URL"] },
     { secrets: service.secrets.filter((name) => name !== "DATABASE_URL") },
@@ -64,10 +65,30 @@ it("binds production to a manually approved main revision and verified database 
     expect(() => approvedTarget({ ...database, ...change })).toThrow();
 });
 
-it("blocks missing runtime secrets, changed registrations, incomplete callbacks and expired approvals", () => {
-  expect(approvedRegistration(production)).toBe(registration.issuer);
-  for (const name of [...service.secrets, "MOVIEFINDER_VERIFIED_OIDC"])
-    expect(() => approvedRegistration({ ...production, [name]: "" })).toThrow();
+it("releases without a provider and rejects stale registrations and missing secrets", () => {
+  expect(approvedRelease(production)).toBeUndefined();
+  for (const name of service.secrets)
+    expect(() => approvedRelease({ ...production, [name]: "" })).toThrow();
+  for (const change of [
+    {
+      MOVIEFINDER_OIDC_ISSUER: registration.issuer,
+      MOVIEFINDER_OIDC_CLIENT_ID: registration.clientId,
+    },
+    { MOVIEFINDER_VERIFIED_OIDC: JSON.stringify(registration) },
+  ])
+    expect(() => approvedRelease({ ...production, ...change })).toThrow();
+});
+
+it("keeps exact callback and expiry checks for a future independent registration", () => {
+  const config = readConfig({
+    ...production,
+    ...service.env,
+    MOVIEFINDER_SIGNED_OUT_ONLY: undefined,
+    MOVIEFINDER_OIDC_ISSUER: registration.issuer,
+    MOVIEFINDER_OIDC_CLIENT_ID: registration.clientId,
+  });
+  expect(approvedRegistration(config, JSON.stringify(registration))).toBe(registration.issuer);
+  expect(() => approvedRegistration(config)).toThrow();
   for (const change of [
     { issuer: "https://other.example.org" },
     { clientId: "different" },
@@ -76,9 +97,6 @@ it("blocks missing runtime secrets, changed registrations, incomplete callbacks 
     { expiresAt: "2020-01-01T00:00:00Z" },
   ])
     expect(() =>
-      approvedRegistration({
-        ...production,
-        MOVIEFINDER_VERIFIED_OIDC: JSON.stringify({ ...registration, ...change }),
-      }),
+      approvedRegistration(config, JSON.stringify({ ...registration, ...change })),
     ).toThrow();
 });

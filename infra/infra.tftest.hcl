@@ -30,8 +30,6 @@ variables {
   app_secrets = {
     DATABASE_URL               = "postgres://test.invalid/moviefinder"
     MOVIEFINDER_AUTH_SECRET    = "test-only-auth-secret-at-least-32-characters"
-    MOVIEFINDER_OIDC_ISSUER    = "https://login.test/realm"
-    MOVIEFINDER_OIDC_CLIENT_ID = "test-app"
     TMDB_API_READ_ACCESS_TOKEN = "test-token"
   }
 }
@@ -50,10 +48,11 @@ run "hosts_the_manifest" {
     condition = (
       toset(module.service.variable_names) == setunion(toset(keys(local.service.env)), toset(local.service.secrets)) &&
       local.variables.DATABASE_URL == var.app_secrets.DATABASE_URL &&
-      local.variables.MOVIEFINDER_OIDC_ISSUER == var.app_secrets.MOVIEFINDER_OIDC_ISSUER &&
-      local.variables.MOVIEFINDER_OIDC_CLIENT_ID == var.app_secrets.MOVIEFINDER_OIDC_CLIENT_ID
+      local.variables.MOVIEFINDER_SIGNED_OUT_ONLY == "true" &&
+      !contains(module.service.variable_names, "MOVIEFINDER_OIDC_ISSUER") &&
+      !contains(module.service.variable_names, "MOVIEFINDER_OIDC_CLIENT_ID")
     )
-    error_message = "Use the verified database and OIDC registration with no extra injections."
+    error_message = "Use the verified database without an identity provider."
   }
 }
 run "reject_missing_secrets" {

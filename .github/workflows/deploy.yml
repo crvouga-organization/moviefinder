@@ -39,13 +39,10 @@ jobs:
         env:
           MOVIEFINDER_APPROVED_REVISION: ${{ vars.MOVIEFINDER_APPROVED_REVISION }}
           MOVIEFINDER_VERIFIED_DATABASE: ${{ vars.MOVIEFINDER_VERIFIED_DATABASE }}
-          MOVIEFINDER_VERIFIED_OIDC: ${{ vars.MOVIEFINDER_VERIFIED_OIDC }}
           VERIFIED_PROJECT_ID: ${{ vars.VERIFIED_PROJECT_ID }}
           VERIFIED_SERVICE_ID: ${{ vars.VERIFIED_SERVICE_ID }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MOVIEFINDER_AUTH_SECRET: ${{ secrets.MOVIEFINDER_AUTH_SECRET }}
-          MOVIEFINDER_OIDC_ISSUER: ${{ secrets.MOVIEFINDER_OIDC_ISSUER }}
-          MOVIEFINDER_OIDC_CLIENT_ID: ${{ secrets.MOVIEFINDER_OIDC_CLIENT_ID }}
           TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
           TF_VAR_railway_token: ${{ secrets.RAILWAY_TOKEN }}
           TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -91,7 +88,7 @@ jobs:
           jq -r '.services.moviefinder | (.hostname, .aliases[].hostname)' hosting.json | while read -r host; do
             for _attempt in {1..30}; do
               if curl --silent --fail --max-time 15 "https://$host/health" | jq -e '.service == "moviefinder"' >/dev/null &&
-                 curl --silent --fail --max-time 15 "https://$host/api/auth-options" | jq -e '.google == true' >/dev/null; then
+                 curl --silent --fail --max-time 15 "https://$host/api/auth-options" | jq -e '.google == false' >/dev/null; then
                 echo "OK $host"
                 continue 2
               fi

@@ -21,8 +21,7 @@ try {
     DATABASE_URL: "postgres://unreachable:local-only@127.0.0.1:1/moviefinder_test?sslmode=disable",
     MOVIEFINDER_ORIGIN: "https://moviefinder.container.test",
     MOVIEFINDER_ADDITIONAL_ORIGINS: "https://www.moviefinder.container.test",
-    MOVIEFINDER_OIDC_ISSUER: "https://login.container.test/realms/movies",
-    MOVIEFINDER_OIDC_CLIENT_ID: "app-container-smoke-test",
+    MOVIEFINDER_SIGNED_OUT_ONLY: "true",
     PORT: "8080",
   };
   await docker(
@@ -44,9 +43,7 @@ try {
       "-e",
       "MOVIEFINDER_ADDITIONAL_ORIGINS",
       "-e",
-      "MOVIEFINDER_OIDC_ISSUER",
-      "-e",
-      "MOVIEFINDER_OIDC_CLIENT_ID",
+      "MOVIEFINDER_SIGNED_OUT_ONLY",
       "-e",
       "PORT",
       image,
@@ -75,6 +72,9 @@ try {
   // Railway terminates HTTPS before forwarding HTTP with the public Host.
   for (const host of ["moviefinder.container.test", "www.moviefinder.container.test"]) {
     const headers = { Host: host };
+    const options = await fetch(`${origin}/api/auth-options`, { headers });
+    if (!options.ok || (await options.json()).google !== false)
+      throw new Error("Production must be signed out");
     const auth = await fetch(`${origin}/auth`, { headers }),
       protectedApi = await fetch(`${origin}/api/ready`, { headers }),
       deepLink = await fetch(`${origin}/account/tmdb%3Amovie%3A550`, {
