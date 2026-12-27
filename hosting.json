@@ -7,13 +7,6 @@
         "context": "."
       },
       "hostname": "moviefinder.chrisvouga.dev",
-      "aliases": [
-        {
-          "hostname": "www.moviefinder.app",
-          "zone": "moviefinder.app",
-          "proxied": true
-        }
-      ],
       "port": 8080,
       "health_path": "/health",
       "env": {

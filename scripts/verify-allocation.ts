@@ -5,20 +5,14 @@ const requiredSecrets = ["DATABASE_URL", "MOVIEFINDER_AUTH_SECRET", "TMDB_API_RE
 
 const approved = z.object({
   services: z.strictObject({
-    moviefinder: z.object({
+    moviefinder: z.strictObject({
       build: z.object({ dockerfile: z.literal("./Dockerfile"), context: z.literal(".") }),
       port: z.literal(8080),
       health_path: z.literal("/health"),
       hostname: z.literal("moviefinder.chrisvouga.dev"),
-      aliases: z.tuple([
-        z.object({
-          hostname: z.literal("www.moviefinder.app"),
-          zone: z.literal("moviefinder.app"),
-          proxied: z.literal(true),
-        }),
-      ]),
       env: z
         .object({
+          PORT: z.literal("8080"),
           NODE_ENV: z.literal("production"),
           MOVIEFINDER_SIGNED_OUT_ONLY: z.literal("true"),
           MOVIEFINDER_OIDC_ISSUER: z.never().optional(),
@@ -36,7 +30,6 @@ const approved = z.object({
             names.length === requiredSecrets.length &&
             requiredSecrets.every((name) => names.includes(name)),
         ),
-      platform: z.never().optional(),
       observability: z.literal(false),
     }),
   }),

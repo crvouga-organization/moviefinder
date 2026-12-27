@@ -43,6 +43,9 @@ it("requires the exact hosting allocation, both domains and explicit secrets", (
     { env: { ...service.env, MOVIEFINDER_OIDC_ISSUER: registration.issuer } },
     { secrets: [...service.secrets, "MOVIEFINDER_OIDC_CLIENT_ID"] },
     { aliases: [] },
+    { hostname: "example.org" },
+    { env: { ...service.env, MOVIEFINDER_ADDITIONAL_ORIGINS: "https://example.org" } },
+    { env: { ...service.env, PORT: "8081" } },
     { platform: ["DATABASE_URL"] },
     { secrets: service.secrets.filter((name) => name !== "DATABASE_URL") },
   ]) {
