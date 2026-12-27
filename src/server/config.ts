@@ -34,6 +34,7 @@ export const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   MOVIEFINDER_TELEMETRY_DIR: z.string().optional(),
   TMDB_API_READ_ACCESS_TOKEN: z.string().optional(),
+  MOVIEFINDER_SIGNED_OUT_ONLY: z.literal("true").optional(),
   MOVIEFINDER_OIDC_ISSUER: z.string().min(1).optional(),
   MOVIEFINDER_OIDC_CLIENT_ID: oidcClientId.optional(),
 });
@@ -77,7 +78,9 @@ export function readConfig(env: Record<string, string | undefined>) {
   const { MOVIEFINDER_OIDC_ISSUER: issuer, MOVIEFINDER_OIDC_CLIENT_ID: clientId } = result.data;
   if (!!issuer !== !!clientId)
     throw new Error("MOVIEFINDER_OIDC_ISSUER and MOVIEFINDER_OIDC_CLIENT_ID must be set together");
-  if (result.data.NODE_ENV === "production" && !issuer)
+  if (result.data.MOVIEFINDER_SIGNED_OUT_ONLY && issuer)
+    throw new Error("Signed-out hosting cannot configure a sign-in provider");
+  if (result.data.NODE_ENV === "production" && !issuer && !result.data.MOVIEFINDER_SIGNED_OUT_ONLY)
     throw new Error(
       "MOVIEFINDER_OIDC_ISSUER and MOVIEFINDER_OIDC_CLIENT_ID are required in production",
     );

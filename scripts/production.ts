@@ -24,11 +24,19 @@ export function approvedTarget(env: Environment) {
   return verifyTarget(env.DATABASE_URL, env.MOVIEFINDER_VERIFIED_DATABASE);
 }
 
-export function approvedRegistration(env: Environment) {
+export function approvedRelease(env: Environment) {
   const service = manifest.services.moviefinder;
   if (!service.secrets.every((name) => env[name]?.trim()))
     throw new Error("Missing MovieFinder production secrets.");
   const config = readConfig({ ...env, ...service.env });
+  if (config.MOVIEFINDER_SIGNED_OUT_ONLY) {
+    if (env.MOVIEFINDER_VERIFIED_OIDC) throw new Error("Unexpected sign-in approval.");
+    return undefined;
+  }
+  return approvedRegistration(config, env.MOVIEFINDER_VERIFIED_OIDC);
+}
+
+export function approvedRegistration(config: ReturnType<typeof readConfig>, evidence?: string) {
   const verified = z
     .object({
       issuer: z.string(),
@@ -36,7 +44,7 @@ export function approvedRegistration(env: Environment) {
       callbacks: z.array(z.string()),
       expiresAt: z.iso.datetime(),
     })
-    .parse(JSON.parse(env.MOVIEFINDER_VERIFIED_OIDC ?? "null"));
+    .parse(JSON.parse(evidence ?? "null"));
   const callbacks = applicationOrigins(config).map((origin) => origin + relayCallbackPath);
   if (
     verified.issuer !== config.MOVIEFINDER_OIDC_ISSUER ||
@@ -108,7 +116,7 @@ export async function verifySchema(db: Database, target: ReturnType<typeof verif
 async function production(mode: string | undefined) {
   if (mode !== "migrate" && mode !== "deploy") throw new Error("Expected migrate or deploy.");
   const target = approvedTarget(process.env);
-  const issuer = mode === "deploy" ? approvedRegistration(process.env) : undefined;
+  const issuer = mode === "deploy" ? approvedRelease(process.env) : undefined;
   if (issuer) await discoverOidc(issuer);
   const connection = process.env.DATABASE_URL!;
   const { db, pool } = createDatabase(connection);
@@ -130,7 +138,7 @@ if (import.meta.main) {
   } catch {
     // Provider, URL, driver and Atlas errors may contain production input.
     console.error(
-      "Production operation blocked. Verify revision, database restore, Atlas status and OIDC registration. See docs/infrastructure.md.",
+      "Production operation blocked. Verify revision, database restore, Atlas status and authentication settings. See docs/infrastructure.md.",
     );
     process.exitCode = 1;
   }

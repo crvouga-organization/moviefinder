@@ -26,7 +26,7 @@ it("accepts only explicit additional origins and preserves the primary origin", 
   ])
     expect(() => readConfig({ ...env, MOVIEFINDER_ADDITIONAL_ORIGINS: value })).toThrow();
 });
-it("refuses a production server without its only sign-in provider", () => {
+it("requires explicit signed-out hosting or an independent production provider", () => {
   const production = {
     ...authEnv,
     MOVIEFINDER_AUTH_SECRET: authEnv.BETTER_AUTH_SECRET,
@@ -34,6 +34,16 @@ it("refuses a production server without its only sign-in provider", () => {
     MOVIEFINDER_ORIGIN: "https://moviefinder.chrisvouga.dev",
   };
   expect(() => readConfig(production)).toThrow("are required in production");
+  const offline = { ...production, MOVIEFINDER_SIGNED_OUT_ONLY: "true" };
+  expect(readConfig(offline).MOVIEFINDER_OIDC_ISSUER).toBeUndefined();
+  expect(() => readConfig({ ...offline, MOVIEFINDER_SIGNED_OUT_ONLY: "false" })).toThrow();
+  expect(() =>
+    readConfig({
+      ...offline,
+      MOVIEFINDER_OIDC_ISSUER: "https://id.example.org",
+      MOVIEFINDER_OIDC_CLIENT_ID: "test",
+    }),
+  ).toThrow("Signed-out hosting");
   expect(
     readConfig({
       ...production,

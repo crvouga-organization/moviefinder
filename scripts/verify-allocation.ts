@@ -1,13 +1,7 @@
 import { z } from "zod";
 import { DATABASE_SCHEMA } from "../src/server/db/scope";
 
-const requiredSecrets = [
-  "DATABASE_URL",
-  "MOVIEFINDER_AUTH_SECRET",
-  "MOVIEFINDER_OIDC_ISSUER",
-  "MOVIEFINDER_OIDC_CLIENT_ID",
-  "TMDB_API_READ_ACCESS_TOKEN",
-];
+const requiredSecrets = ["DATABASE_URL", "MOVIEFINDER_AUTH_SECRET", "TMDB_API_READ_ACCESS_TOKEN"];
 
 const approved = z.object({
   services: z.strictObject({
@@ -26,6 +20,9 @@ const approved = z.object({
       env: z
         .object({
           NODE_ENV: z.literal("production"),
+          MOVIEFINDER_SIGNED_OUT_ONLY: z.literal("true"),
+          MOVIEFINDER_OIDC_ISSUER: z.never().optional(),
+          MOVIEFINDER_OIDC_CLIENT_ID: z.never().optional(),
           MOVIEFINDER_DATABASE_ALLOCATION: z.literal(DATABASE_SCHEMA),
           MOVIEFINDER_ORIGIN: z.literal("https://moviefinder.chrisvouga.dev"),
           MOVIEFINDER_ADDITIONAL_ORIGINS: z.literal("https://www.moviefinder.app"),

@@ -182,6 +182,49 @@ function sessionCookie(response: Response) {
     .join("; ");
 }
 describe("MovieFinder public OIDC code flow", () => {
+  it("ignores valid sessions on both signed-out hosts and keeps public reads available", async () => {
+    const extra = "http://localhost:43118";
+    const previous = sessionCookie(await callback(await begin()));
+    expect(previous).not.toBe("");
+    const headers = { Cookie: previous };
+    expect((await service.app.request(`${origin}/api/ready`, { headers })).status).toBe(200);
+    const offline = createApplication(
+      db,
+      readConfig({
+        DATABASE_URL: databaseURL,
+        BETTER_AUTH_SECRET: secret,
+        MOVIEFINDER_ORIGIN: origin,
+        MOVIEFINDER_ADDITIONAL_ORIGINS: extra,
+        MOVIEFINDER_SIGNED_OUT_ONLY: "true",
+        NODE_ENV: "test",
+      }),
+      fixtureUpstream,
+    );
+    try {
+      for (const host of [origin, extra]) {
+        const request = (path: string) => offline.app.request(host + path, { headers });
+        expect(await (await request("/api/auth-options")).json()).toEqual({ google: false });
+        expect(await (await request("/api/auth/get-session")).json()).toBeNull();
+        expect((await request("/api/auth/callback/auth-relay")).status).toBe(404);
+        expect(
+          (
+            await offline.app.request(host + "/api/auth/sign-in/social", {
+              method: "POST",
+              headers: { ...headers, Origin: host },
+            })
+          ).status,
+        ).toBe(404);
+        expect((await request("/api/ready")).status).toBe(401);
+        expect((await request("/api/state")).status).toBe(200);
+      }
+      expect(
+        (await offline.app.request("http://localhost:43119/api/auth/get-session")).status,
+      ).toBe(403);
+      expect((await service.app.request(`${origin}/api/ready`, { headers })).status).toBe(200);
+    } finally {
+      offline.stop();
+    }
+  });
   it("supports both registered domains with independent sessions and exact callback/CSRF boundaries", async () => {
     const extra = "http://localhost:43118";
     const multi = makeService({ MOVIEFINDER_ADDITIONAL_ORIGINS: extra });

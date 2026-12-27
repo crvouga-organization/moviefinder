@@ -24,7 +24,7 @@ Read [the project infrastructure guide](docs/infrastructure.md) and [OIDC requir
 
 ## 1.1 Project-owned resource isolation
 
-Use dedicated Railway, PostgreSQL, OIDC, DNS, state and secret access for MovieFinder. Keep development and production separate. Preserve the `moviefinder` schema and all application, catalog, authentication and Atlas revision data. Verify ownership and restore integrity before any production writes. Local development and tests use isolated embedded databases.
+Use dedicated Railway, PostgreSQL, DNS, state and secret access for MovieFinder. Production runs signed out until an independent identity provider has been verified. Keep development and production separate. Preserve the `moviefinder` schema and all application, catalog, authentication and Atlas revision data. Verify ownership and restore integrity before any production writes. Local development and tests use isolated embedded databases.
 
 ## 1.2 Existing applications
 
@@ -175,7 +175,7 @@ Support:
 - Avatars.
 - Public profiles.
 
-Google is the sole authentication method, through the project-owned Google-to-OIDC provider. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with the Google OAuth profile from `emulates/oauth`.
+When enabled, Google is the sole authentication method, through the project-owned Google-to-OIDC provider. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with the Google OAuth profile from `emulates/oauth`.
 
 Do not invent or hardcode provider credentials.
 
@@ -891,7 +891,7 @@ No external Redis, Kafka, or message broker is required for the initial architec
 
 # 20. Infrastructure and deployment implementation
 
-Follow [infrastructure](docs/infrastructure.md). Protect the deployed target during the transition. Validate the approved database, the schema allocation in `hosting.json`, committed Atlas revisions and the project's independent OIDC registration. Keep the original `DATABASE_URL` intact at runtime and scope Atlas to `moviefinder`.
+Follow [infrastructure](docs/infrastructure.md). Protect the deployed target during the transition. Validate the approved database, the schema allocation in `hosting.json`, committed Atlas revisions and signed-out access controls. Verify the independent OIDC registration and identity migration before enabling sign-in. Keep the original `DATABASE_URL` intact at runtime and scope Atlas to `moviefinder`.
 
 ### Docker
 
