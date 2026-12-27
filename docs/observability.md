@@ -1,6 +1,6 @@
 # Local observability
 
-`bun run dev` and `bun run dev:local` automatically record the Bun server and development browser
+`bun run dev` automatically records the Bun server and development browser
 into ignored `.local/telemetry/events.ndjson`. Browse normally; no browser extension or external
 collector is needed. The development launcher watches server code and Vite reloads client code.
 Production configuration refuses `MOVIEFINDER_TELEMETRY_DIR`, and the production browser does not

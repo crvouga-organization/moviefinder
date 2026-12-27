@@ -3,30 +3,17 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  id-token: write
 jobs:
   catalog:
-    # The production token is readable only by app-release, which accepts the default branch only.
     if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
-      - run: bun install --frozen-lockfile
-      - uses: hashicorp/vault-action@v4
-        id: vault
-        with:
-          url: https://vault.chrisvouga.dev
-          method: jwt
-          path: jwt
-          role: app-release
-          jwtGithubAudience: https://vault.chrisvouga.dev
-          exportEnv: false
-          secrets: |
-            secret/data/apps/crvouga-organization/moviefinder/prd TMDB_API_READ_ACCESS_TOKEN | TMDB_API_READ_ACCESS_TOKEN
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: bun scripts/smoke.ts
         env:
-          TMDB_API_READ_ACCESS_TOKEN: ${{ steps.vault.outputs.TMDB_API_READ_ACCESS_TOKEN }}
+          TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}

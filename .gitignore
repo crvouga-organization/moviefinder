@@ -12,3 +12,10 @@ coverage/
 *.log
 
 .sc/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.backend.json
+crash*.log

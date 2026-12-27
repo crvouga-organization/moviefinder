@@ -1,7 +1,7 @@
 name: Check
 on:
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
+  workflow_call:
   merge_group:
   push:
     branches: [main]
@@ -12,7 +12,6 @@ permissions:
   contents: read
 concurrency:
   group: check-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # Let main finish its production migration before another run starts one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fast:
@@ -22,6 +21,20 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: bun run check
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.0
+          tofu_wrapper: false
+      - name: Validate hosting without credentials
+        run: |
+          pipx run --spec "check-jsonschema==0.40.0" check-jsonschema --schemafile hosting.schema.json hosting.json
+          bash scripts/test-release-plan.sh
+          tofu fmt -check -recursive infra
+          for root in infra infra/state infra/database infra/modules/railway-service; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$root" validate
+            tofu -chdir="$root" test
+          done
       - run: bun run db:validate
       - run: bun run test:local-database
   integration:
@@ -59,14 +72,3 @@ jobs:
           name: browser-failure-evidence
           path: test-results/
           retention-days: 7
-  # Apply committed Atlas migrations to the production moviefinder schema once all checks pass.
-  # Deployment is the separate Deploy workflow (deploy.yml): it runs on the same push and does not
-  # wait for this job, so a new image can start before its migration is applied. Keep migrations
-  # additive so the running version keeps working against the newer schema.
-  migrate:
-    needs: [fast, integration, browser-and-container]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/migrate.yml

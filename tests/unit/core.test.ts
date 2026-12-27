@@ -253,7 +253,7 @@ describe("database failures", () => {
     expect(databaseFailure({ code: "42501" })).toBe("permissions");
     expect(databaseFailure({ code: "23505" })).toBeUndefined();
     expect(databaseStartupMessage(new DatabaseNotReady(["moviefinder.user.id"]))).toContain(
-      "After allocation approval",
+      "verified production migration",
     );
     expect(databaseStartupMessage(new Error("postgres://do-not-log-this"))).not.toContain(
       "do-not-log-this",

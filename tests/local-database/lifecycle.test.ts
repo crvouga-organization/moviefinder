@@ -1,3 +1,4 @@
+import { verifyAccounts, verifySchema } from "../../scripts/production";
 import { startGoogle, googleSignIn, type GoogleTestProvider } from "../fixtures/google";
 import { it, expect } from "vite-plus/test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -40,6 +41,17 @@ it("creates a migrated embedded database, persists registration across restarts,
         name: "Persistent local user",
       });
       userId = result.id;
+      await verifySchema(db, { database: "moviefinder_local", role: "postgres" });
+      await expect(verifySchema(db, { database: "wrong", role: "postgres" })).rejects.toThrow(
+        "schema verification failed",
+      );
+      await expect(
+        verifySchema(db, { database: "moviefinder_local", role: "wrong" }),
+      ).rejects.toThrow("schema verification failed");
+      await verifyAccounts(db, google.config.MOVIEFINDER_OIDC_ISSUER);
+      await expect(verifyAccounts(db, "https://changed.example.org")).rejects.toThrow(
+        "Account migration is incomplete",
+      );
       const attached = await openLocalDatabase(directory);
       expect(attached.url === first.url).toBe(true);
       await attached.stop();

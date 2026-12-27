@@ -67,25 +67,11 @@ share_on_tailnet() {
 
 run() {
   setup
-  if [[ -z ${MOVIEFINDER_WEB_PORT:-} && ! -f .local/auth-relay.json ]] && port_free "$preview_port"; then
+  if [[ -z ${MOVIEFINDER_WEB_PORT:-} && ! -f .local/oidc.json ]] && port_free "$preview_port"; then
     export MOVIEFINDER_WEB_PORT=$preview_port
   fi
   share_on_tailnet
-  if mise exec -- vault run -- true >/dev/null 2>&1; then
-    exec mise exec -- bun run dev
-  fi
-  # Without the platform `vault run` wrapper, read the same Vault config through the
-  # personal checkout's CLI. Values stay in the process environment only.
-  local personal=${PERSONAL_WORKSPACE:-$HOME/personal}
-  if [[ -f $personal/packages/personal-cli/src/cli.ts ]]; then
-    exec env PERSONAL_WORKSPACE="$personal" mise exec -- bun "$personal/packages/personal-cli/src/cli.ts" \
-      infra-vault run --config dev -- mise exec -- bun scripts/dev.ts
-  fi
-  # Last resort: a private per-checkout auth secret and cached catalog data only.
-  echo "Vault is unavailable; starting without TMDB refresh (catalog stays empty until cached)." >&2
-  mkdir -p -m 700 .local
-  [[ -f .local/auth-secret ]] || (umask 077 && head -c 48 /dev/urandom | base64 | tr -d '\n' >.local/auth-secret)
-  BETTER_AUTH_SECRET=$(cat .local/auth-secret) exec mise exec -- bun scripts/dev.ts
+  exec mise exec -- bun run dev
 }
 
 case "$action" in

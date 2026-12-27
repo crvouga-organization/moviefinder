@@ -29,6 +29,7 @@ it("accepts only explicit additional origins and preserves the primary origin", 
 it("refuses a production server without its only sign-in provider", () => {
   const production = {
     ...authEnv,
+    MOVIEFINDER_AUTH_SECRET: authEnv.BETTER_AUTH_SECRET,
     NODE_ENV: "production",
     MOVIEFINDER_ORIGIN: "https://moviefinder.chrisvouga.dev",
   };
@@ -36,44 +37,51 @@ it("refuses a production server without its only sign-in provider", () => {
   expect(
     readConfig({
       ...production,
-      MOVIEFINDER_OIDC_ISSUER: "https://auth.chrisvouga.dev/realms/projects",
+      MOVIEFINDER_OIDC_ISSUER: "https://login.example.org/realms/moviefinder",
       MOVIEFINDER_OIDC_CLIENT_ID: "app-production-test",
     }).MOVIEFINDER_OIDC_CLIENT_ID,
   ).toBe("app-production-test");
 });
-it("requires complete relay configuration and isolates production from nonproduction", () => {
+it("requires an explicit independent OIDC registration and rejects ambiguous issuers", () => {
+  const registration = {
+    MOVIEFINDER_OIDC_CLIENT_ID: "movie-finder",
+    MOVIEFINDER_OIDC_ISSUER: "https://login.example.org",
+  };
   expect(() => readConfig({ ...authEnv, MOVIEFINDER_OIDC_CLIENT_ID: "app-test" })).toThrow(
     "must be set together",
   );
   expect(() =>
-    readConfig({
-      ...authEnv,
-      MOVIEFINDER_OIDC_ISSUER: "https://auth-dev.chrisvouga.dev/realms/projects-dev",
-    }),
+    readConfig({ ...authEnv, MOVIEFINDER_OIDC_ISSUER: registration.MOVIEFINDER_OIDC_ISSUER }),
   ).toThrow("must be set together");
   expect(() =>
     readConfig({
       ...authEnv,
-      MOVIEFINDER_OIDC_CLIENT_ID: "app-test",
-      MOVIEFINDER_OIDC_ISSUER: "http://untrusted.example/realm",
-    }),
-  ).toThrow("exact HTTPS issuer");
-  expect(() =>
-    readConfig({
-      ...authEnv,
+      ...registration,
       NODE_ENV: "production",
-      MOVIEFINDER_ORIGIN: "https://moviefinder.chrisvouga.dev",
-      MOVIEFINDER_OIDC_CLIENT_ID: "app-test",
-      MOVIEFINDER_OIDC_ISSUER: "https://auth-dev.chrisvouga.dev/realms/projects-dev",
+      MOVIEFINDER_ORIGIN: "https://movies.example.org",
     }),
-  ).toThrow("production shared auth relay");
+  ).toThrow("Invalid configuration");
   expect(() =>
-    readConfig({
-      ...authEnv,
-      MOVIEFINDER_OIDC_CLIENT_ID: "app-test",
-      MOVIEFINDER_OIDC_ISSUER: "https://auth.chrisvouga.dev/realms/projects",
-    }),
-  ).toThrow("nonproduction shared auth relay");
+    readConfig({ ...authEnv, ...registration, MOVIEFINDER_OIDC_CLIENT_ID: " client " }),
+  ).toThrow("Invalid configuration");
+  for (const issuer of [
+    "http://login.example.org",
+    "http://127.0.0.1:5555",
+    "https://login.chrisvouga.dev/realm",
+    "https://*.test",
+    "https://localhost",
+    "https://example.org/",
+    "https://me@example.org",
+    "https://example.org/a/../b",
+    "https://example.org/x?",
+    "https://example.org/x#id",
+    " https://example.org",
+    "https://example.org./realm",
+  ]) {
+    expect(() =>
+      readConfig({ ...authEnv, ...registration, MOVIEFINDER_OIDC_ISSUER: issuer }),
+    ).toThrow("exact HTTPS issuer");
+  }
 });
 it("namespaces cookies by application and exact instance origin", () => {
   const a = readConfig({ ...authEnv, MOVIEFINDER_ORIGIN: "http://localhost:5173" });
@@ -102,25 +110,4 @@ it("uses the project-owned auth secret while preserving existing local configura
       MOVIEFINDER_AUTH_SECRET: "invalid",
     }),
   ).toThrow("Invalid configuration");
-});
-
-import { verifyAllocation } from "../../scripts/verify-allocation";
-import manifest from "../../hosting.json";
-it("requires the committed hosting.json allocation before production migrations", () => {
-  const entry = {
-    env: { MOVIEFINDER_DATABASE_ALLOCATION: "moviefinder" },
-    platform: ["DATABASE_URL"] as string[] | Record<string, string>,
-  };
-  const declare = (service: typeof entry) => ({ services: { moviefinder: service } });
-  expect(() => verifyAllocation(manifest)).not.toThrow();
-  expect(() => verifyAllocation(declare(entry))).not.toThrow();
-  expect(() =>
-    verifyAllocation(declare({ ...entry, platform: { DATABASE_URL: "DATABASE_URL" } })),
-  ).not.toThrow();
-  expect(() => verifyAllocation({})).toThrow("has not approved");
-  expect(() => verifyAllocation({ services: { other: entry } })).toThrow("has not approved");
-  expect(() =>
-    verifyAllocation(declare({ ...entry, env: { MOVIEFINDER_DATABASE_ALLOCATION: "public" } })),
-  ).toThrow("has not approved");
-  expect(() => verifyAllocation(declare({ ...entry, platform: [] }))).toThrow("has not approved");
 });

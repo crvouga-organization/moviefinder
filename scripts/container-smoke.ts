@@ -14,14 +14,14 @@ async function docker(args: string[], capture = false, env = process.env) {
 }
 let created = false;
 try {
-  // These are disposable process-only test values, never shared Vault credentials.
+  // These are disposable process-only test values, never production credentials.
   const env = {
     ...process.env,
     MOVIEFINDER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
     DATABASE_URL: "postgres://unreachable:local-only@127.0.0.1:1/moviefinder_test?sslmode=disable",
     MOVIEFINDER_ORIGIN: "https://moviefinder.container.test",
     MOVIEFINDER_ADDITIONAL_ORIGINS: "https://www.moviefinder.container.test",
-    MOVIEFINDER_OIDC_ISSUER: "https://auth.chrisvouga.dev/realms/projects",
+    MOVIEFINDER_OIDC_ISSUER: "https://login.container.test/realms/movies",
     MOVIEFINDER_OIDC_CLIENT_ID: "app-container-smoke-test",
     PORT: "8080",
   };

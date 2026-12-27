@@ -18,7 +18,7 @@ try {
   } else await migrateLocalDatabase(database.url, action);
 } catch {
   console.error(
-    "Local database is not ready. Run bun run dev to apply local Atlas migrations automatically. Shared database allocation is not required for local development.",
+    "Local database is not ready. Run bun run dev to apply local Atlas migrations automatically.",
   );
   exitCode = 1;
 } finally {

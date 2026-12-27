@@ -181,7 +181,7 @@ function sessionCookie(response: Response) {
     .map((value) => value.split(";")[0])
     .join("; ");
 }
-describe("shared relay public OIDC code flow", () => {
+describe("MovieFinder public OIDC code flow", () => {
   it("supports both registered domains with independent sessions and exact callback/CSRF boundaries", async () => {
     const extra = "http://localhost:43118";
     const multi = makeService({ MOVIEFINDER_ADDITIONAL_ORIGINS: extra });
