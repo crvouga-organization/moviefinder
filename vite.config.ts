@@ -17,7 +17,7 @@ export default defineConfig({
     port: Number(process.env.MOVIEFINDER_WEB_PORT) || undefined,
     strictPort: Boolean(process.env.MOVIEFINDER_WEB_PORT),
     watch: { ignored: ["**/.local/**"] },
-    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.local/**"] },
+    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.local/**", "**/infra/**"] },
     // Keep the browser's Host so the backend selects the matching configured origin.
     proxy: Object.fromEntries(
       ["/api", "/health"].map((path) => [path, { target: apiTarget, changeOrigin: false }]),

@@ -55,6 +55,7 @@ describe("local development telemetry", () => {
     expect(() =>
       readConfig({
         ...base,
+        MOVIEFINDER_AUTH_SECRET: base.BETTER_AUTH_SECRET,
         NODE_ENV: "production",
         MOVIEFINDER_ORIGIN: "https://example.test",
         MOVIEFINDER_TELEMETRY_DIR: ".local/telemetry",

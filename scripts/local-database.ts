@@ -22,7 +22,7 @@ async function availablePort() {
   return address.port;
 }
 
-// The URL is created here, never derived from the shared Vault DATABASE_URL.
+// The URL is created here, never derived from an inherited DATABASE_URL.
 export async function openLocalDatabase(
   directory = resolve(".local"),
   databaseName: "moviefinder_local" | "moviefinder_test" = "moviefinder_local",

@@ -18,64 +18,13 @@ Only stop for genuinely external blockers such as unavailable credentials, infra
 
 ---
 
-# 1. Infrastructure integration — mandatory first step
+# 1. Infrastructure integration
 
-Before changing application code, read the following documentation in full:
-
-https://www.chrisvouga.dev/llms.txt
-
-This is the authoritative consumer integration guide for the shared infrastructure managed by `crvouga-organization/personal`.
-
-Re-fetch it when performing infrastructure operations rather than relying on a previously saved copy.
-
-Follow its requirements for:
-
-- Vault/OpenBao secrets.
-- PostgreSQL access and resource allocation.
-- Railway hosting.
-- OpenTofu-managed infrastructure.
-- Docker and GHCR publishing.
-- GitHub Actions and OIDC.
-- Cloudflare R2, if necessary.
-- Service health checks.
-- Deployment conventions.
-
-The platform's application contract (`packages/infra/app/README.md` in `crvouga-organization/personal`) takes precedence if the published integration guide is outdated. MovieFinder hosts itself under that contract: its own `hosting.json` declares its services and its own `.github/workflows/deploy.yml` deploys them.
+Read [the project infrastructure guide](docs/infrastructure.md) and [OIDC requirements](docs/oidc.md) before infrastructure work. Use this repository's hosting manifest, schema, OpenTofu roots and deployment workflow.
 
 ## 1.1 Project-owned resource isolation
 
-MovieFinder must have logically isolated infrastructure resources owned by the MovieFinder application.
-
-Required resources:
-
-- MovieFinder-specific PostgreSQL database or schema allocation.
-- Separate development and production configurations.
-- MovieFinder-specific authentication data.
-- MovieFinder-specific TMDB entity-store tables.
-- MovieFinder-specific application data.
-- MovieFinder-specific deployment and environment configuration.
-- Appropriate secrets and secret access permissions.
-
-**Do not interpret project ownership as permission to create a separate Vault installation, PostgreSQL server, or Railway project outside the shared platform.**
-
-The shared infrastructure remains owned by `crvouga-organization/personal`.
-
-Declare the app's services, configuration and secret names in this repository's `hosting.json`, as the platform's application contract specifies.
-
-The infrastructure guide currently specifies:
-
-- Vault: `https://vault.chrisvouga.dev`
-- KV v2 paths: the repository's own `secret/apps/crvouga-organization/moviefinder/dev` and `.../prd`, with shared platform values (including `DATABASE_URL`) in `secret/platform/dev` and `secret/platform/prd`
-- Application database contract: `DATABASE_URL`
-- TMDB credential: `TMDB_API_READ_ACCESS_TOKEN`
-- Hosting: the shared Railway project, through `hosting.json` and the platform's reusable deployment workflow.
-- Container publishing: GHCR images built by that workflow.
-
-Use these existing contracts unless the current authoritative documentation specifies otherwise.
-
-Do not create a new Vault namespace merely for naming purposes if that would violate the existing CI/Vault policies.
-
-Verify the actual MovieFinder database allocation before performing DDL or writes. Never assume that possessing `DATABASE_URL` authorizes access to another application's schema.
+Use dedicated Railway, PostgreSQL, OIDC, DNS, state and secret access for MovieFinder. Keep development and production separate. Preserve the `moviefinder` schema and all application, catalog, authentication and Atlas revision data. Verify ownership and restore integrity before any production writes. Local development and tests use isolated embedded databases.
 
 ## 1.2 Existing applications
 
@@ -91,7 +40,7 @@ Do not create duplicate applications or infrastructure merely because an existin
 
 ## 1.3 Secrets
 
-Use the documented Vault workflow.
+Use project-specific environment injection as documented in [infrastructure](docs/infrastructure.md).
 
 Secrets must never be:
 
@@ -102,17 +51,7 @@ Secrets must never be:
 - Stored in generated source files.
 - Included in CI artifacts.
 
-Use `.vault.yaml` for non-secret connection coordinates.
-
-Local development must load development secrets through the supported `vault run` workflow.
-
-GitHub Actions must use GitHub OIDC to access Vault, not a persistent repository-level Vault token.
-
-Hosted applications must receive runtime secrets through the names declared in `hosting.json`, injected by the deployment's OpenTofu.
-
-If Better Auth requires additional secrets, store them in the repository's own Vault documents and declare their names in `hosting.json`.
-
-Existing secrets must be reused wherever appropriate.
+Local development can run without external secrets. Production workflows use the protected production environment on main. OpenTofu injects only the declared runtime secrets into Railway. Keep provider management and state credentials out of the application.
 
 ---
 
@@ -236,7 +175,7 @@ Support:
 - Avatars.
 - Public profiles.
 
-Google is the sole authentication method, through the shared Google-to-OIDC relay. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with the Google OAuth profile from `emulates/oauth`.
+Google is the sole authentication method, through the project-owned Google-to-OIDC provider. Create MovieFinder accounts on first verified Google sign-in. Disable application email/password registration, email/username password sign-in and password recovery endpoints. Use Google’s pre-approved button branding. Test authentication with the Google OAuth profile from `emulates/oauth`.
 
 Do not invent or hardcode provider credentials.
 
@@ -934,7 +873,7 @@ Implement:
 - Failed-job visibility.
 - Graceful shutdown.
 
-Provide an unauthenticated liveness endpoint that does not depend on PostgreSQL, Vault, or TMDB being available.
+Provide an unauthenticated liveness endpoint that does not depend on PostgreSQL, identity or TMDB being available.
 
 Expose database readiness separately.
 
@@ -952,27 +891,7 @@ No external Redis, Kafka, or message broker is required for the initial architec
 
 # 20. Infrastructure and deployment implementation
 
-Follow the infrastructure guide exactly:
-
-https://www.chrisvouga.dev/llms.txt
-
-### PostgreSQL
-
-Verify the MovieFinder-specific allocation declared in `hosting.json` on the default branch.
-
-Use `DATABASE_URL` without rewriting its internal connection parameters.
-
-Keep production and development isolated.
-
-Do not execute migrations until authorization and allocation are confirmed.
-
-### Vault
-
-Reuse the established shared Vault contracts.
-
-Ensure the app's required keys are registered and available in the correct configurations.
-
-Do not bypass infrastructure governance by adding untracked runtime secrets.
+Follow [infrastructure](docs/infrastructure.md). Protect the deployed target during the transition. Validate the approved database, the schema allocation in `hosting.json`, committed Atlas revisions and the project's independent OIDC registration. Keep the original `DATABASE_URL` intact at runtime and scope Atlas to `moviefinder`.
 
 ### Docker
 
@@ -984,29 +903,15 @@ The image must build without secret build arguments.
 
 ### GHCR
 
-Build and publish images only through the platform's reusable deployment workflow called by `.github/workflows/deploy.yml`.
+Build and publish images only through this repository's reviewed deployment workflow. Preserve the existing service, two origins, host-only cookies and exact callbacks.
 
-Do not create a parallel image-publishing process.
+### Railway and DNS
 
-### Railway
-
-Deploy through `hosting.json` and `.github/workflows/deploy.yml`, which apply this repository's own OpenTofu state on the shared platform.
-
-Do not manually configure Railway infrastructure outside the authoritative system.
-
-Change MovieFinder's existing `moviefinder` service in `hosting.json` rather than creating a duplicate.
-
-If a change to the shared platform itself is required in `crvouga-organization/personal`, prepare a complete change request containing the platform capability needed, migration procedure, health checks, and operational requirements.
-
-Do not modify shared control-plane services from the application repository.
+Only OpenTofu owns the project, service and DNS records. Import existing resources before adoption and keep replacements and DNS changes out of release automation.
 
 ### Object storage
 
-Use the existing shared R2 integration only when application features need durable object storage.
-
-Keep all MovieFinder objects under its dedicated application prefix.
-
-Do not create another object-storage service.
+No application object storage is required. Keep encrypted OpenTofu state in a dedicated bucket.
 
 ---
 
@@ -1163,9 +1068,9 @@ Consider the application complete only when these scenarios pass.
 - The Docker image builds reproducibly.
 - CI runs the required automated checks.
 - Atlas migrations are validated.
-- All secrets follow Vault conventions.
+- Production credentials are project-specific.
 - The PostgreSQL allocation is project-isolated.
-- Hosting follows the shared infrastructure workflow.
+- Hosting follows this repository's deployment workflow.
 - The live health endpoint passes.
 
 ---
@@ -1204,7 +1109,7 @@ Improve mobile interaction design, image performance, caching, accessibility, an
 
 **Phase 8 — Verification and deployment**
 
-Complete automated tests, migration validation, Docker verification, shared infrastructure integration, CI, and production smoke checks.
+Complete automated tests, migration validation, Docker verification, independent hosting verification, CI, and production smoke checks.
 
 These phases are implementation stages, not excuses to stop before the whole specification is delivered.
 
@@ -1215,7 +1120,7 @@ These phases are implementation stages, not excuses to stop before the whole spe
 Create and maintain:
 
 - `README.md` — setup, architecture, and application usage.
-- `AGENTS.md` — rules for AI coding agents, linking to the shared infrastructure guide.
+- `AGENTS.md` — rules for AI coding agents, linking to the project infrastructure guide.
 - `docs/architecture.md` — system boundaries and data flows.
 - `docs/entity-store.md` — data model, replication, cache coverage, and refresh semantics.
 - `docs/query-system.md` — `defineQuery`, normalization, pagination, and SSE behavior.
@@ -1225,7 +1130,7 @@ Create and maintain:
 
 Document the current implementation, not merely its intended architecture.
 
-Avoid duplicating secret configuration or hardcoding infrastructure details that should be retrieved from `llms.txt`.
+Avoid duplicating secret configuration or hardcoding infrastructure details that should be read from `hosting.json`.
 
 ---
 

@@ -1,87 +1,44 @@
-# Shared infrastructure integration
+# Independent hosting
 
-The authoritative guide is https://www.chrisvouga.dev/llms.txt. Re-fetch it before each infrastructure operation. This repository hosts itself on the shared platform: [`hosting.json`](../hosting.json) declares its Railway service and `.github/workflows/deploy.yml` deploys it, following the platform's [application contract](https://github.com/crvouga-organization/personal/blob/main/packages/infra/app/README.md). The platform repository keeps no record of this service. This repository never provisions shared Vault/PostgreSQL/Railway/Cloudflare infrastructure, database servers, or control-plane credentials. At the user's request, local development runs an independent embedded PostgreSQL cluster; it never connects to shared PostgreSQL.
+**Preparation only.** Merging disables automatic deployment and production migrations. It does not move the service, data or traffic. Keep current resources running until the pilot and every gate below have passed. Never repurpose older MovieFinder deployments owned by other repositories.
 
-## Verified ownership and current boundary
+[hosting.json](../hosting.json) and its [local schema](../hosting.schema.json) describe one stateless Bun service, port 8080, 30 seconds of draining, the primary `moviefinder.chrisvouga.dev` and the proxied alias `www.moviefinder.app`. Preserve SSE and disable proxy buffering. The apex redirect stays outside this service. The app needs no object bucket or OpenTelemetry ingest credentials. Production uses a dedicated PostgreSQL database and its own [Google OIDC registration](oidc.md).
 
-The repository is `crvouga-organization/moviefinder`. Three older MovieFinder services belong to `moviefinder.app-rust`, `moviefinder.app-react`, and `moviefinder.app-clojurescript`. They are separate deployments in their own repositories; preserve them.
+## Establish ownership before enabling automation
 
-Shared development diagnostics read only application catalog metadata through `bun run db:check`. No shared PostgreSQL DDL or write has been performed by this implementation. Automated local database verification uses isolated temporary embedded PostgreSQL clusters, or an explicit validated loopback TEST_DATABASE_URL. An available shared DATABASE_URL is not allocation authorization.
+1. Obtain approval for the transfer after the pilot. Back up the encrypted source state, project configuration, DNS records, identity mapping and a consistent dump of only the `moviefinder` schema including Atlas revisions and sequence positions. Test restore on a disposable branch. Record protected backup locations and verification outcomes outside Git. Keep the old service, credentials and data intact.
+2. Use OpenTofu only. Use the operator-only [state root](../infra/state) to manage a dedicated R2 state bucket named `moviefinder-…` and a bucket-scoped token. Back up its encrypted local state and independent passphrase separately. Transfer the sensitive backend credentials directly to protected secret storage without displaying them. Keep the bootstrap API token out of release automation. Use different state keys and passphrases for [database](../infra/database) and [hosting](../infra). The hosting workflow uses `hosting.tfstate` with native locking. Both roots enforce encrypted state and plans. Bucket bootstrap, initial ownership transfer and DNS delegation require separate reviewed operator plans. Do not use ad hoc API calls. Import existing resources before planning, inspect the saved plan, reject deletion or replacement, and apply only that saved plan with `-parallelism=1` for Railway.
+3. Prepare the dedicated PlanetScale database named `moviefinder`. The operator-only database root owns its protected PostgreSQL 18 `main` branch and `moviefinder` role. Set the organization, region, cluster size, scoped service token ID/token and state passphrase there. The pinned provider manages branches and roles. Database creation and allocation/import of the `moviefinder` namespace require an independent OpenTofu bootstrap before release. Make the app role owner of that namespace and its objects without administrative inheritance. Keep database provisioning credentials out of the deployment workflow.
+4. Restore only the allocated schema into the verified target, preserving grants, Atlas history and sequence positions. Atlas alone owns table changes. Compare row counts, keys, application invariants, schema status and account mappings. Stop source writes and reconcile the final delta before transfer. Never run both versions as independent writers. Complete the [identity transfer](oidc.md#identity-transfer) before releasing. Readiness requires a previously restored database with Atlas history.
+5. Import the project-owned Railway resources and both sets of CNAME/TXT records into the hosting state. The primary hostname needs an independently managed delegated zone, with apex flattening and provider support verified before adoption. Require independent control of the alias zone. Verify the project/service IDs, service image access from GHCR, TLS, proxy behavior, both callbacks, authenticated readiness and live sign-in in an approved rehearsal. The release workflow cannot perform this initial provisioning or cutover.
 
-This repository owns the `moviefinder` schema in the shared database in both development and production, with separate environment-selected connection contracts. `MOVIEFINDER_DATABASE_ALLOCATION=moviefinder` in `hosting.json` on `main` records that allocation. The existing DATABASE_URL must remain opaque and must not be replaced globally to repurpose another app's database. All authentication, catalog, user, event, and collaboration tables live inside the allocated schema. No extension is required. Atlas revision metadata also stays in that schema.
+## Protected production configuration
 
-## Secrets and plain configuration
+Restrict the `production` environment to reviewed main revisions and require operator approval. Use only dedicated environment secrets and independent operator-verified values. No release inputs are read during checks. Keep all secret values, plan files, provider output, registration credentials and raw database evidence out of logs and artifacts.
 
-| Name                            | Source                                                                                                 | Purpose                                               |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| DATABASE_URL                    | Platform value in `secret/platform/{dev,prd}`; `platform` in `hosting.json`                            | Opaque PostgreSQL connection                          |
-| TMDB_API_READ_ACCESS_TOKEN      | `secret/apps/crvouga-organization/moviefinder/{dev,prd}`; `secrets` in `hosting.json`                  | Server-only TMDB requests                             |
-| MOVIEFINDER_AUTH_SECRET         | `secret/apps/crvouga-organization/moviefinder/{dev,prd}`; legacy local BETTER_AUTH_SECRET is supported | Project-specific session/auth cryptography            |
-| MOVIEFINDER_OIDC_ISSUER         | Plain `env` in `hosting.json`, from an approved shared relay registration                              | Environment-specific OIDC discovery                   |
-| MOVIEFINDER_OIDC_CLIENT_ID      | Plain `env` in `hosting.json`, from the same registration                                              | Public S256 PKCE client; no client secret             |
-| MOVIEFINDER_ORIGIN              | Plain; localhost:5173 for development, `https://moviefinder.chrisvouga.dev` in `hosting.json`          | Better Auth origin/callback/CSRF                      |
-| MOVIEFINDER_ADDITIONAL_ORIGINS  | Plain comma-separated exact HTTPS origins; `https://www.moviefinder.app` in `hosting.json`             | Independent auth/callback/CSRF per configured host    |
-| MOVIEFINDER_DATABASE_ALLOCATION | Plain `env` in `hosting.json`: `moviefinder`                                                           | Migration guard; not a substitute for actual approval |
-| PORT                            | Plain, 8080                                                                                            | Single public Bun port                                |
+| Input                                                                                | Contract                                                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                       | Dedicated PlanetScale PostgreSQL URI with the routing username for the MovieFinder role, password, explicit database name and exactly `?sslmode=verify-full`. |
+| `MOVIEFINDER_AUTH_SECRET`, `TMDB_API_READ_ACCESS_TOKEN`                              | Project-only session secret of at least 32 characters and live catalog token.                                                                                 |
+| `MOVIEFINDER_OIDC_ISSUER`, `MOVIEFINDER_OIDC_CLIENT_ID`                              | Approved exact issuer and public PKCE client for the two hosts.                                                                                               |
+| `RAILWAY_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                     | Project-specific service and DNS access and the R2 account ID.                                                                                                |
+| `STATE_BUCKET`, `STATE_ACCESS_KEY_ID`, `STATE_SECRET_ACCESS_KEY`, `STATE_PASSPHRASE` | Hosting backend only. Use a unique high-entropy passphrase of at least 32 characters.                                                                         |
 
-Reuse platform values where appropriate; do not copy another app's OAuth credentials or authentication URL. This repository owns its Vault documents `secret/apps/crvouga-organization/moviefinder/dev` and `.../prd`. Write a value with an operator Vault login, for example `vault kv patch -mount=secret apps/crvouga-organization/moviefinder/prd NAME=-` (the value is read from standard input), keep dev and prd in parity, and declare a new runtime name under `secrets` in `hosting.json`. Never print values. The deployment injects declared secrets into Railway through OpenTofu; the service does not fetch Vault at boot. Local scripts use the supported vault run wrapper, which merges `secret/platform/dev` under this repository's development values.
+Set these environment variables in GitHub only after independent verification. Clear them when the corresponding evidence becomes invalid.
 
-Google sign-in uses the shared relay's application registration API/UI, separately from infrastructure provisioning. [The setup guide](auth-relay.md) specifies the exact callback and public runtime settings. Registration credentials stay in tooling, outside the application process. Public OIDC settings belong in the service's plain `env` in `hosting.json` after registration; this repository does not modify the relay's control plane.
+- `MOVIEFINDER_APPROVED_REVISION` is the full main SHA approved for this operation.
+- `MOVIEFINDER_VERIFIED_DATABASE` is the independently checked `username@host[:port]/database` of the restored branch, including the routing suffix and no password.
+- `MOVIEFINDER_VERIFIED_OIDC` is the [registration readback](oidc.md#production-registration), including the end of the verification period.
+- `VERIFIED_PROJECT_ID` and `VERIFIED_SERVICE_ID` identify the dedicated Railway project and service. `ZONE_IDS` is a JSON object mapping exactly `moviefinder.chrisvouga.dev` and `moviefinder.app` to their distinct Cloudflare zone IDs.
 
-## Image and fleet contract
+## Manual production workflows
 
-- Service: `moviefinder` in `hosting.json`; do not silently repurpose a legacy service.
-- Source: https://github.com/crvouga-organization/moviefinder, default branch main.
-- Origins: `https://moviefinder.chrisvouga.dev`, plus the alias `https://www.moviefinder.app` (zone `moviefinder.app`).
-- Image: `ghcr.io/crvouga/chrisvouga-moviefinder`, built at each deployed commit by the platform's reusable workflow.
-- Dockerfile/context: `./Dockerfile`, `.`. Three build/runtime dependency stages plus pinned Bun image source; one final stateless Bun process, unprivileged user, port 8080.
-- Liveness: `GET /health` → 200, independent of database, Vault, TMDB, and user authentication.
-- Readiness: authenticated `GET /api/ready`; PostgreSQL unavailable → 503.
-- Stateful work: PostgreSQL only; no disk, Redis, broker, R2, or Turborepo service required.
-- SSE: yes; preserve streaming and disable response buffering. The server sends heartbeats and honors event cursors.
-- Termination: SIGTERM cancels background work, closes live streams, drains HTTP, closes pool.
-- Capacity: initially small personal deployment; bounded five-connection pool and two claimed jobs.
+- **Check** runs on pushes to main, PRs and merge groups. It includes the local schema, forbidden references, OpenTofu mock tests, Atlas validation and replay, embedded PostgreSQL, integration, browser and container checks. Migrate and Deploy rerun these checks for the requested revision. They serialize through one production concurrency group.
+- **Migrate production database** runs only by manual dispatch from main. It checks the approved revision and allocation, validates the database route, role, ownership and revision table, then applies committed Atlas migrations with `search_path=moviefinder` and checks migration status and table readiness. Keep migrations additive. No server or image build runs DDL.
+- **Deploy** defaults to planning only. It also checks current Atlas status, the expected tables and columns, the approved issuer/client/callback set, live discovery and stored account issuers. It plans an update to `ghcr.io/crvouga-organization/moviefinder:<commit>`. Only in-place service variable, image and deployment-setting changes are allowed. Review the redacted plan and the underlying configuration. Rerun the same revision with its reviewed changes digest in `reviewed_plan`. A mismatch blocks publication. Only a matching plan permits the workflow to publish the revision with its scoped GitHub token and apply the saved plan. No creates, replacements, deletions, domain or DNS writes are permitted.
+- After release, both hosts must serve `/health` and advertise Google via `/api/auth-options`. These checks cannot prove the correct revision is serving, live authentication or database access. Verify the image revision, Google sign-in, session reload, authenticated `/api/ready`, sign-out, protected actions, catalog and SSE on both hosts. **Live catalog smoke** is an independent main-only manual read using just the TMDB token.
+- On failure, stop. Preserve both environments and backups. Fix forward in the new state or release an approved compatible revision after confirming write ownership. Never automatically undo data changes or transfer DNS. Do not retire old resources until the live migration gates pass.
 
-`.github/workflows/deploy.yml` calls `crvouga-organization/personal/.github/workflows/app.yml@main` on every push to `main` and on manual dispatch. It builds the image from `./Dockerfile`, pushes it, plans and applies this repository's own OpenTofu state, and probes `/health` on each public hostname. A plan that would delete or replace a resource fails before applying. Redeploy with `gh workflow run deploy.yml` in this repository. Deploy is a separate workflow, so it does not wait for `Check`. Do not publish images manually, use Railway builds, run railway up, or change Railway/DNS outside `hosting.json`. Build without secrets. Runtime configuration is never copied into the image. The optional live smoke workflow runs only on `main`, uses GitHub OIDC with the `app-release` role and exportEnv:false, and exposes only the requested key to its single command.
+## Local isolation
 
-## Migrations and rollout
-
-1. Declare required secret names and configuration in `hosting.json` and write the values to this repository's Vault documents. Review the change on a pull request.
-2. Confirm the selected dev/prd URL belongs to the app's allocated environment without logging it. Do not run local processes against production.
-3. Review deterministic Atlas SQL and the additive migration strategy. Existing legacy apps/tables are not migrated, renamed, or removed by this change.
-4. Run migration validation and status. Apply only with the approved allocation confirmation through `vault run`. Atlas is the sole migration authority, including Better Auth tables. Application startup never runs DDL.
-5. Merging to `main` runs Deploy, which builds the image and binds only the variables declared in `hosting.json`.
-6. Verify public liveness, authenticated readiness, registration/session reload, live catalog ingestion, and two-user list propagation at the approved origin.
-7. Roll back by reverting the change on `main`, which redeploys the previous source. Additive database changes remain compatible; do not automatically drop user/catalog/auth tables to roll back.
-
-The desired SQL model declares the schema for disposable Atlas normalization. Application migrations contain table changes only and assume the infrastructure-owned namespace already exists. Migration generation uses a temporary embedded database populated by committed Atlas migrations, then Atlas schema diff; it does not require a paid baseline feature and does not inspect shared data.
-
-## Local embedded PostgreSQL
-
-`bun run dev` starts a per-checkout PostgreSQL cluster with `embedded-postgres`, creates its local database/schema, and automatically applies the committed Atlas migrations before starting the app. The connection is generated locally and replaces any Vault DATABASE_URL in child processes. Data and generated local credentials stay in ignored `.local/`, excluded from Git and Docker contexts. PostgreSQL binds only to loopback, and Stop preserves its data for the next run. No shared schema allocation flag or Docker daemon is required for local development.
-
-`db:migrate`, `db:status`, `db:check`, and `db:drift` default to this local database. Shared operations are explicitly named `db:migrate:shared`, `db:status:shared`, `db:check:shared`, and `db:drift:shared`. They load Vault configuration and retain the existing allocation guard. Do not pass shared URLs to the local launcher or copy shared data into local development.
-
-The previously reported missing `moviefinder.user` error came from using an unprovisioned shared database during local startup. That path is replaced by automatic embedded setup. The allocation requirements above apply to shared deployment only.
-
-## Production migrations
-
-The production migration workflow is `.github/workflows/migrate.yml`. It runs only on `main`.
-It checks that `hosting.json` declares the `moviefinder` allocation (`scripts/verify-allocation.ts`),
-uses GitHub OIDC with the `app-release` role to read only `DATABASE_URL` from `secret/platform/prd`,
-validates the committed Atlas migrations and applies them inside the `moviefinder` schema.
-It never runs as part of local startup, image building or a pull request.
-The shared database also holds other applications' schemas, so everything this project does is
-confined to `moviefinder`. Atlas apply/status receive a URL with `search_path=moviefinder`
-(`src/server/db/scope.ts`); an unscoped URL makes Atlas reject the database as "not clean" and apply
-nothing. Application SQL is always schema-qualified, and the integration database runs with an
-empty `search_path` so any unqualified reference fails. Other schemas are never inspected or
-modified.
-
-On every push to `main`, `.github/workflows/check.yml` runs this same workflow (`migrate` job) after
-all validation jobs pass. Deploy runs on the same push without waiting for it, so a new image can
-start before its migration is applied: keep migrations additive, and expect `/api/ready` to report
-missing schema until the migration finishes. The workflow can still be dispatched manually on `main`.
-The opaque dev/prd DATABASE_URL contracts currently resolve to the same platform
-foundation database; this repository does not provision separate physical databases.
-Local development and automated tests remain isolated in embedded PostgreSQL.
+`bun run dev` and the default database commands use loopback-only embedded PostgreSQL in ignored `.local/` regardless of inherited `DATABASE_URL`. Tests use disposable embedded databases or a validated loopback `TEST_DATABASE_URL` ending in `_test`. `bun run db:verify` replays committed Atlas migrations and compares the desired SQL schema on an isolated cluster. No production connection or developer infrastructure checkout is needed.

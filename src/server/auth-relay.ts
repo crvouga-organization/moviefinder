@@ -39,6 +39,32 @@ const tokenSchema = z.object({
   scope: z.string().optional(),
 });
 
+export async function discoverOidc(issuer: string) {
+  const res = await fetch(`${issuer}/.well-known/openid-configuration`, {
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error("OIDC discovery unavailable");
+  const metadata = discoverySchema.parse(await res.json());
+  if (
+    metadata.issuer !== issuer ||
+    !metadata.response_types_supported.includes("code") ||
+    !metadata.code_challenge_methods_supported.includes("S256") ||
+    !metadata.id_token_signing_alg_values_supported.includes("RS256")
+  )
+    throw new Error("OIDC discovery does not match the required OIDC profile");
+  for (const endpoint of [
+    metadata.authorization_endpoint,
+    metadata.token_endpoint,
+    metadata.jwks_uri,
+  ]) {
+    const url = new URL(endpoint);
+    if (url.origin !== new URL(issuer).origin || url.username || url.password || url.hash)
+      throw new Error("OIDC discovery contains an untrusted endpoint");
+  }
+  return metadata;
+}
+
 export function createRelayProvider(config: Config): OAuthProvider<JWTPayload> {
   const issuer = config.MOVIEFINDER_OIDC_ISSUER!;
   const clientId = config.MOVIEFINDER_OIDC_CLIENT_ID!;
@@ -54,28 +80,7 @@ export function createRelayProvider(config: Config): OAuthProvider<JWTPayload> {
   async function discover() {
     if (cached && cached.expires > Date.now()) return cached;
     pending ??= (async () => {
-      const res = await fetch(`${issuer}/.well-known/openid-configuration`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!res.ok) throw new Error("Auth relay discovery unavailable");
-      const metadata = discoverySchema.parse(await res.json());
-      if (
-        metadata.issuer !== issuer ||
-        !metadata.response_types_supported.includes("code") ||
-        !metadata.code_challenge_methods_supported.includes("S256") ||
-        !metadata.id_token_signing_alg_values_supported.includes("RS256")
-      )
-        throw new Error("Auth relay discovery does not match the required OIDC profile");
-      for (const endpoint of [
-        metadata.authorization_endpoint,
-        metadata.token_endpoint,
-        metadata.jwks_uri,
-      ]) {
-        const url = new URL(endpoint);
-        if (url.origin !== new URL(issuer).origin || url.username || url.password || url.hash)
-          throw new Error("Auth relay discovery contains an untrusted endpoint");
-      }
+      const metadata = await discoverOidc(issuer);
       cached = {
         metadata,
         expires: Date.now() + 300000,
@@ -97,7 +102,7 @@ export function createRelayProvider(config: Config): OAuthProvider<JWTPayload> {
   }
   return {
     id: relayProviderId,
-    name: "Google via shared auth relay",
+    name: "Google via OIDC",
     issuer,
     requiresIdTokenNonce: true,
     options: { disableIdTokenSignIn: true },

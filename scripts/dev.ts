@@ -53,6 +53,19 @@ function freePort() {
     });
   });
 }
+// Keep sessions across local restarts without ever generating production credentials.
+async function localAuthSecret() {
+  const supplied = process.env.MOVIEFINDER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
+  if (supplied) return supplied;
+  const path = ".local/auth-secret";
+  try {
+    await writeFile(path, crypto.randomUUID() + crypto.randomUUID(), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if (!(error && typeof error === "object" && "code" in error && error.code === "EEXIST"))
+      throw error;
+  }
+  return (await readFile(path, "utf8")).trim();
+}
 let database: Awaited<ReturnType<typeof openLocalDatabase>> | undefined;
 try {
   await mkdir(".local", { recursive: true, mode: 0o700 });
@@ -83,7 +96,7 @@ try {
       const origin = `http://localhost:${webPort}`;
       if (!relay)
         console.warn(
-          "Google sign-in is not configured in this checkout. Save its approved registration to .local/auth-relay.json (see docs/auth-relay.md).",
+          "Google sign-in is not configured in this checkout. Save its approved registration to .local/oidc.json (see docs/oidc.md).",
         );
       const env = {
         ...process.env,
@@ -91,6 +104,7 @@ try {
           ? { MOVIEFINDER_OIDC_ISSUER: relay.issuer, MOVIEFINDER_OIDC_CLIENT_ID: relay.clientId }
           : {}),
         DATABASE_URL: database.url,
+        MOVIEFINDER_AUTH_SECRET: await localAuthSecret(),
         NODE_ENV: "development",
         MOVIEFINDER_ORIGIN: origin,
         MOVIEFINDER_WEB_PORT: String(webPort),

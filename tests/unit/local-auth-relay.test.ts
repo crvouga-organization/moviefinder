@@ -15,9 +15,9 @@ async function fixture(overrides: Record<string, string> = {}) {
   directories.push(directory);
   await mkdir(join(directory, ".local"));
   await writeFile(
-    join(directory, ".local/auth-relay.json"),
+    join(directory, ".local/oidc.json"),
     JSON.stringify({
-      issuer: "https://auth-dev.chrisvouga.dev/realms/projects-dev",
+      issuer: "https://login.test/realms/development",
       clientId: "app-12345678-1234-1234-1234-123456789abc",
       callbackURL: "http://localhost:43117/api/auth/callback/auth-relay",
       expiresAt: new Date(Date.now() + 3600000).toISOString(),
@@ -43,7 +43,7 @@ it("keeps saved and explicit callbacks on their registered port", async () => {
     "differs from the registered Google callback",
   );
   const explicit = {
-    MOVIEFINDER_OIDC_ISSUER: "https://auth-dev.chrisvouga.dev/realms/projects-dev",
+    MOVIEFINDER_OIDC_ISSUER: "https://login.test/realms/development",
     MOVIEFINDER_OIDC_CLIENT_ID: "app-another-registration",
   };
   await expect(localDevAuth(explicit, directory)).rejects.toThrow("require MOVIEFINDER_WEB_PORT");
@@ -66,6 +66,6 @@ it("refuses expired registrations and callbacks outside the local application", 
     ),
   ).rejects.toThrow("exact localhost callback");
   await expect(
-    readLocalAuthRelay(await fixture({ issuer: "https://auth.chrisvouga.dev/realms/projects" })),
-  ).rejects.toThrow("Invalid local auth relay settings");
+    readLocalAuthRelay(await fixture({ issuer: "http://invalid.test/realms/production" })),
+  ).rejects.toThrow("Invalid local OIDC settings");
 });

@@ -2,9 +2,7 @@ import { createTmdb } from "../src/server/entity-store-sync/tmdb";
 import { normalize, sourceDocument } from "../src/server/entity-store/normalize";
 const token = process.env.TMDB_API_READ_ACCESS_TOKEN;
 if (!token)
-  throw new Error(
-    "TMDB_API_READ_ACCESS_TOKEN is unavailable from Vault; live smoke check not performed",
-  );
+  throw new Error("TMDB_API_READ_ACCESS_TOKEN is unavailable; live smoke check not performed");
 const request = createTmdb(token),
   cases = [
     {
