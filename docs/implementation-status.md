@@ -502,6 +502,10 @@ black/white luminance crossover, including all four selected reactions and every
 existing route/drawer audit. Representative movie/person screenshots were visually
 reviewed. No test tolerances, exclusions or functionality were weakened.
 
-## Independent hosting preparation
+## Independent hosting preparation (historical)
 
-The deployment and database migration workflows now require manual approval on main. Both domains remain in the manifest. Local tests and mocked OpenTofu plans cannot verify production credentials, restored data, account mapping, provider registration, DNS ownership, or a live release. See [the infrastructure guide](infrastructure.md) for the remaining steps.
+At this stage, deployment and database migration required manual approval on main. Both domains remained in the manifest. Local tests and mocked plans could not verify production credentials, restored data, account mapping, provider registration, DNS ownership, or a live release.
+
+## Current hosting status
+
+The original site must stay offline. The repository now calls the shared hosting workflow for validation only. The manual Atlas workflow remains separate. See [hosting and data preservation](infrastructure.md) for the current safeguards.

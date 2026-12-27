@@ -15,7 +15,7 @@ Startup initializes a local PostgreSQL cluster, creates the local database/schem
 
 The launcher overrides any inherited `DATABASE_URL`. If neither `MOVIEFINDER_AUTH_SECRET` nor the local `BETTER_AUTH_SECRET` is set, it generates a private per-checkout secret in ignored `.local/auth-secret`. Production requires its own `MOVIEFINDER_AUTH_SECRET`. See [.env.example](.env.example) for variable names.
 
-Google is the only sign-in method. The production manifest selects signed-out browsing. It disables sign-in and ignores session cookies. Enabling sign-in again requires a project-owned OIDC issuer and public S256 PKCE client with **both** exact callbacks. Each hostname has independent cookies and CSRF protection. See [OIDC setup](docs/oidc.md) for registration, fixed development ports and the account transfer requirement.
+Google is the only sign-in method. The retained manifest selects signed-out browsing. It disables sign-in and ignores session cookies. Enabling sign-in again requires a project-owned OIDC issuer and public S256 PKCE client with **both** exact callbacks. Each hostname has independent cookies and CSRF protection. See [OIDC setup](docs/oidc.md) for registration, fixed development ports and the account transfer requirement.
 
 ## T3 Code actions
 
@@ -73,10 +73,10 @@ The database retains events in the same transactions as mutations. Replay uses a
 
 See [architecture](docs/architecture.md), [entity store](docs/entity-store.md), [queries](docs/query-system.md), [realtime](docs/realtime.md), [testing](docs/testing.md), and [infrastructure](docs/infrastructure.md).
 
-## Deployment status
+## Hosting status
 
-**Staged for independent hosting.** [The manifest](hosting.json) preserves `https://moviefinder.chrisvouga.dev` and `https://www.moviefinder.app`. Pushes run deterministic checks only. Manual production workflows on main require a restored and verified project database, signed-out configuration and independent credentials. Releases reject DNS changes, new resources and deletions. See [the operator guide](docs/infrastructure.md) before any rollout. No cutover or live verification is implied.
+**The original MovieFinder must stay offline.** [The manifest](hosting.json) retains both original domains and the signed-out runtime settings. Pull requests and manual validation call the shared hosting workflow in `crvouga-organization/personal` with read-only access and no secrets. This repository cannot deploy the site. See [hosting and data preservation](docs/infrastructure.md) for recovery safeguards and the separate, manually approved Atlas workflow.
 
-Build the container with `docker build -t moviefinder:verification .`. Runtime secrets are supplied as environment variables, never build arguments. `/health` and all read APIs are public; `/health` is independent of PostgreSQL. `/api/ready`, `/api/metrics` and `/api/command` require a session. See the infrastructure document before attempting rollout.
+Build the container locally with `docker build -t moviefinder:verification .`. Runtime secrets are supplied as environment variables, never build arguments. `/health` and all read APIs are public; `/health` is independent of PostgreSQL. `/api/ready`, `/api/metrics` and `/api/command` require a session.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability is attributed to JustWatch through TMDB.

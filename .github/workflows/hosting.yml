@@ -1,0 +1,11 @@
+name: Validate hosting
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: crvouga-organization/personal/.github/workflows/hosting.yml@main
+    with:
+      validate_only: true
